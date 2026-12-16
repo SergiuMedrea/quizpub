@@ -2,7 +2,7 @@
 
 A live multiplayer trivia pub quiz built for the UBB Service Oriented Architecture master course.
 
-A host opens a room on a big screen, players join from their phones with a room code or quick match,
+A host opens a room on a big screen, players join from their phones with a room code,
 answer timed questions and watch a leaderboard update after every answer. The system is a TypeScript
 monorepo of NestJS microservices behind an API gateway, with Kafka, RabbitMQ, Redis, React micro
 frontends (Module Federation) and a FaaS function (AWS Lambda style).
@@ -26,7 +26,7 @@ frontends/host           Micro frontend for the quiz host (remote)
 frontends/player         Micro frontend for players (remote)
 frontends/common         Small shared browser helpers (REST + Socket.IO)
 docs/c4                  C4 diagrams as PlantUML (context, containers)
-scripts                  smoke-m2.mjs ... smoke-m5.mjs: end-to-end checks of milestones 2 to 5
+scripts                  e2e.mjs and e2e/: end-to-end tests against a running stack
 ```
 
 ## Run everything with Docker Compose
@@ -60,7 +60,7 @@ curl http://localhost:15080/health
 | Redis | localhost:16379 | |
 | Kafka (host clients) | localhost:19094 | containers use `kafka:9092` |
 | RabbitMQ AMQP | localhost:15673 | containers use `rabbitmq:5672` |
-| results-card function | http://localhost:15090 | Lambda invoke API, see milestone 5 |
+| results-card function | http://localhost:15090 | Lambda invoke API, see the walkthrough |
 
 Every host port can be changed in `deploy/compose/.env` (see `.env.example`). The defaults avoid the
 standard ports (5432, 6379, ...) so they don't clash with a local Postgres or Redis, or with port
@@ -70,7 +70,7 @@ and pick a free port in `.env`.
 
 Infrastructure ports are bound to `127.0.0.1` only. The only public port is nginx (15080). The two
 gateways, Game, Questions and Scoring are not published; they are reachable only inside the Docker
-network, as the plan requires.
+network.
 
 Stop with `docker compose -f deploy/compose/docker-compose.yml down` (add `-v` to delete the data volumes).
 
@@ -104,8 +104,7 @@ Every service exposes:
 
 - `GET /health`: readiness. Checks the service and every dependency it needs (TCP checks for
   Postgres, Redis, Kafka and RabbitMQ; HTTP checks of the other services on the gateway). Returns
-  503 with the failing dependency when something is down. Used by the Docker healthchecks and,
-  later, by Kubernetes readiness probes.
+  503 with the failing dependency when something is down. Used by the Docker healthchecks.
 - `GET /health/live`: liveness. Answers 200 when the process is up, without checking dependencies.
 
 REST endpoints live under `/api/v1`. Every service also serves Swagger UI at `/api/docs`.
@@ -131,12 +130,6 @@ Question packs (`/api/v1/packs`, host only on the gateway) are forwarded to the 
 with the host's own token. Hosts see the built-in "General knowledge" pack (seeded on first start,
 read-only) and their own packs.
 
-Check milestone 2 end to end (Node.js 22.12+ on the host, stack running):
-
-```bash
-node scripts/smoke-m2.mjs http://localhost:15080
-```
-
 Check that an internal service refuses a call without a token (it is not published, so ask from
 inside its container):
 
@@ -144,7 +137,7 @@ inside its container):
 docker compose -f deploy/compose/docker-compose.yml exec questions wget -q -S -O- http://127.0.0.1:3002/api/v1/packs
 ```
 
-## Rooms and game flow (milestone 3)
+## Rooms and game flow
 
 A host creates a room from a pack, players join with the 6-character room code, and the host moves
 through the questions. Each question closes by itself when its timer runs out. All through the gateway:
@@ -164,15 +157,9 @@ only in the lobby (409 afterwards), nicknames are unique per room, and a room ho
 Behind the gateway, the Game service owns the `game` database (`rooms`, `players`, `rounds`). When a
 game starts it asks Questions for random questions with its own service token (it gets one from the
 gateway with `SERVICE_CLIENT_ID`/`SERVICE_CLIENT_SECRET`) and copies them into `rounds`, without the
-correct answers. Answers and scoring arrive in milestone 4 (next section).
+correct answers.
 
-Play a whole game end to end (takes about 10 seconds):
-
-```bash
-node scripts/smoke-m3.mjs http://localhost:15080
-```
-
-## Answers and scoring through Kafka (milestone 4)
+## Answers and scoring through Kafka
 
 Players answer over REST; the answer travels through Kafka to the Scoring service, which computes
 the points and keeps a leaderboard per game. A game's id is its room's id.
@@ -200,12 +187,6 @@ Points: a correct answer before the deadline gets 500 to 1000 points (faster is 
 each earlier correct answer in an unbroken run (at most +300). Wrong, late or missing answers get 0 and
 reset the run. A question is scored only when it closes, so the leaderboard never gives the answer away.
 
-Play a game with answers and check the scores and the replay (takes about 15 seconds):
-
-```bash
-node scripts/smoke-m4.mjs http://localhost:15080
-```
-
 Watch the events go by:
 
 ```bash
@@ -222,7 +203,7 @@ docker compose -f deploy/compose/docker-compose.yml exec kafka /opt/kafka/bin/ka
 docker compose -f deploy/compose/docker-compose.yml start scoring
 ```
 
-## Live notifications, load balancing, RabbitMQ, FaaS and micro frontends (milestone 5)
+## Live notifications, load balancing, RabbitMQ, FaaS and micro frontends
 
 ```
 browser --> nginx :15080 --+--> gateway-1 --+                     Redis (Socket.IO adapter, pub/sub)
@@ -261,16 +242,27 @@ Scoring --(game over)--> RabbitMQ results-card.render --> one gateway --> result
   crashing if one of them is down. They call the REST API through nginx and follow the game over
   Socket.IO.
 
-Check milestone 5 end to end (sockets on both gateways, pushed events, RabbitMQ job, function, card):
+## End-to-end tests
+
+With the stack running and Node.js 22.12+ on the host (no npm packages needed), run every test:
 
 ```bash
-node scripts/smoke-m5.mjs http://localhost:15080
+node scripts/e2e.mjs http://localhost:15080      # or: pnpm test:e2e
 ```
 
-### Walkthrough: play a game in the browser (Windows cmd)
+It takes about a minute and runs four scripts from `scripts/e2e`, which can also be run on their own:
+
+| Script | What it checks |
+| --- | --- |
+| `auth-and-packs.mjs` | Public routes, JWKS, register/login/refresh, guest and service tokens, roles, question packs |
+| `game-flow.mjs` | Rooms, joining with a code, start/next/end, question timers, access rules between rooms |
+| `scoring.mjs` | Answers through Kafka, points, leaderboards, per-player results, replay from Kafka |
+| `realtime.mjs` | nginx over both gateways, Socket.IO events on both, RabbitMQ job, FaaS results card |
+
+## Walkthrough: play a game in the browser (Windows cmd)
 
 ```bat
-cd C:\Users\mserg\Desktop\Faculta\Master\Sem3\SOA\quizpub
+cd quizpub
 docker compose -f deploy/compose/docker-compose.yml up -d --build
 docker compose -f deploy/compose/docker-compose.yml ps
 start http://localhost:15080/#/host
@@ -313,5 +305,9 @@ on the host and puts each one in its `dist` folder).
 
 ## Documentation
 
-C4 diagrams are in `docs/c4` as PlantUML text. Render them with the VS Code PlantUML extension or
-`java -jar plantuml.jar docs/c4/*.puml`.
+C4 diagrams are in `docs/c4` as PlantUML text, with rendered PNGs next to them. Render them again
+with the VS Code PlantUML extension or `java -jar plantuml.jar docs/c4/*.puml`.
+
+![System context](docs/c4/context.png)
+
+![Containers](docs/c4/containers.png)

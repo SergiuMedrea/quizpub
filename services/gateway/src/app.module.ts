@@ -19,8 +19,7 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
 /**
  * Gateway: public REST API, host accounts, guest and service tokens, JWKS,
  * forwarding to the internal services (packs to Questions, rooms to Game,
- * leaderboards to Scoring), since milestone 4 the producer of answers.submitted, and since
- * milestone 5 the Socket.IO hub (Redis adapter) and the consumer of the RabbitMQ results-card jobs.
+ * leaderboards to Scoring), the producer of answers.submitted, the Socket.IO hub (Redis adapter) and the consumer of the RabbitMQ results-card jobs.
  *
  * Connection settings come from environment variables (set in docker-compose.yml);
  * the defaults point at the Compose infrastructure published on localhost for `pnpm dev`.

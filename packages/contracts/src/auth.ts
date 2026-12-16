@@ -14,7 +14,7 @@ export const JWKS_PATH = '.well-known/jwks.json';
 
 /** Token lifetimes in seconds. */
 export const TokenTtl = {
-  /** Host access token: 15 minutes, as in the plan. */
+  /** Host access token: 15 minutes. */
   Access: 15 * 60,
   /** Host refresh token: 7 days. */
   Refresh: 7 * 24 * 60 * 60,

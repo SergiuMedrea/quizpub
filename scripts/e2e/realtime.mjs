@@ -1,12 +1,12 @@
-// Milestone 5 smoke test, through the nginx load balancer:
+// Live game test, through the nginx load balancer:
 //   - nginx spreads requests over both gateway instances (X-Upstream header);
 //   - the host and two players follow a game over Socket.IO and receive the pushed events,
 //     whichever gateway each socket landed on (Redis adapter);
 //   - when the game ends, Scoring sends a RabbitMQ job, a gateway renders the results card
 //     with the FaaS function and pushes ResultsCardReady; the card is then downloadable.
 //
-//   node scripts/smoke-m5.mjs                         (nginx at http://localhost:15080)
-//   node scripts/smoke-m5.mjs http://localhost:15081  (another port, see deploy/compose/.env)
+//   node scripts/e2e/realtime.mjs                         (nginx at http://localhost:15080)
+//   node scripts/e2e/realtime.mjs http://localhost:15081  (another port, see deploy/compose/.env)
 //
 // Needs Node.js 22+ (built-in fetch and WebSocket) and the whole stack running. About 15 seconds.
 
@@ -96,8 +96,8 @@ expect('nginx spreads /health over 2 gateway instances', upstreams.size, 2);
 
 // --- setup: host, pack with two short questions, room, two players
 const stamp = Date.now();
-const host = (await call('POST', `${API}/auth/register`, { body: { email: `m5-host-${stamp}@quizpub.dev`, password: 'correct-horse-battery', displayName: 'Quiz Master' } })).body.accessToken;
-const pack = (await call('POST', `${API}/packs`, { token: host, body: { name: 'Milestone 5 pack', category: 'test' } })).body;
+const host = (await call('POST', `${API}/auth/register`, { body: { email: `realtime-host-${stamp}@quizpub.dev`, password: 'correct-horse-battery', displayName: 'Quiz Master' } })).body.accessToken;
+const pack = (await call('POST', `${API}/packs`, { token: host, body: { name: 'E2E realtime pack', category: 'test' } })).body;
 for (const text of ['Question 1?', 'Question 2?']) {
   await call('POST', `${API}/packs/${pack.id}/questions`, {
     token: host,
@@ -149,7 +149,7 @@ const card = await call('GET', `${BASE}${ready?.payload.url}`, { token: ana.acce
 expect('GET the results card -> 200', card.status, 200);
 expect('it is an SVG', card.headers.get('content-type')?.startsWith('image/svg+xml'), true);
 expect('it shows the winner', String(card.body).includes('Winner: Ana'), true);
-const stranger = (await call('POST', `${API}/auth/register`, { body: { email: `m5-other-${stamp}@quizpub.dev`, password: 'correct-horse-battery', displayName: 'Other' } })).body.accessToken;
+const stranger = (await call('POST', `${API}/auth/register`, { body: { email: `realtime-other-${stamp}@quizpub.dev`, password: 'correct-horse-battery', displayName: 'Other' } })).body.accessToken;
 expect("another host can't download it -> 404 (Game doesn't reveal other hosts' rooms)", (await call('GET', `${BASE}${ready?.payload.url}`, { token: stranger })).status, 404);
 
 hostSocket.close();

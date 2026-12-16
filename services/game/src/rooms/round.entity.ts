@@ -25,7 +25,7 @@ export class Round {
   @Column({ type: 'int' })
   index!: number;
 
-  /** The question's id in the Questions service (Scoring looks up the answer by it in milestone 4). */
+  /** The question's id in the Questions service (Scoring looks up the answer by it). */
   @Column({ type: 'uuid' })
   questionId!: string;
 

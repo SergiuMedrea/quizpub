@@ -12,8 +12,7 @@ export interface PackDto {
 }
 
 /**
- * A question as phones may see it: no correct answer. The plan's rule is that the
- * correct option never leaves the backend before the question closes.
+ * A question as phones may see it: no correct answer. The correct option never leaves the backend before the question closes.
  */
 export interface PublicQuestionDto {
   id: string;
@@ -31,7 +30,7 @@ export interface QuestionDto extends PublicQuestionDto {
   position: number;
 }
 
-/** GET /questions/{id}/answer (service role only), used by Scoring in milestone 4. */
+/** GET /questions/{id}/answer (service role only), used by Scoring. */
 export interface QuestionAnswerDto {
   questionId: string;
   correctIndex: number;

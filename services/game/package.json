@@ -2,7 +2,7 @@
   "name": "@quizpub/game",
   "version": "0.1.0",
   "private": true,
-  "description": "Room lifecycle, players, question timeline and timers, quick-match worker",
+  "description": "Room lifecycle, players, question timeline and timers",
   "main": "dist/main.js",
   "scripts": {
     "build": "nest build",

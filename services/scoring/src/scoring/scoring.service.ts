@@ -39,7 +39,7 @@ const TOP_N = 10;
 export class ScoringService implements OnApplicationShutdown {
   private readonly logger = new Logger(ScoringService.name);
   private readonly publisher = new EventPublisher(createKafka(`${ServiceName.Scoring}-publisher`));
-  /** RabbitMQ work queue for background jobs (milestone 5). */
+  /** RabbitMQ work queue for background jobs. */
   private readonly jobs = new JobPublisher();
 
   constructor(

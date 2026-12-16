@@ -29,7 +29,7 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    // Socket.IO connections are authenticated in the handshake instead (milestone 5).
+    // Socket.IO connections are authenticated in the handshake instead.
     if (context.getType() !== 'http') return true;
 
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [

@@ -3,7 +3,7 @@ import { Column, Entity, PrimaryColumn } from 'typeorm';
 /**
  * One player's answer to one question, from answers.submitted. Table `answers`.
  *
- * The primary key (gameId, playerId, questionId) is the idempotency key from the plan:
+ * The primary key (gameId, playerId, questionId) is the idempotency key:
  * the first answer is stored, and any later copy (a retried request, a duplicated Kafka
  * message, a replay, or a player changing their mind) hits the key and is ignored.
  */

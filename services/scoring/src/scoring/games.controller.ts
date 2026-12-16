@@ -4,7 +4,7 @@ import { CurrentUser, Roles } from '@quizpub/nest-common';
 import { GamesService } from './games.service';
 
 /**
- * /api/v1/games on the Scoring service (internal API from the plan). The gateway forwards
+ * /api/v1/games on the Scoring service (internal API). The gateway forwards
  * to it with the caller's own token. Answers never come in here: they arrive through Kafka.
  */
 @Controller('games')
@@ -17,7 +17,7 @@ export class GamesController {
     return this.games.leaderboard(id, caller);
   }
 
-  /** The results card function (milestone 8) reads this with a service token. */
+  /** Hosts, the player themselves, and services (with a service token) can read this. */
   @Get(':id/players/:playerId/result')
   @Roles(Role.Host, Role.Player, Role.Service)
   result(

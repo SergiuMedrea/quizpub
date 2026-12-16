@@ -12,6 +12,7 @@
     "dev": "pnpm build:packages && pnpm --parallel --filter \"./services/**\" dev",
     "typecheck": "pnpm -r typecheck",
     "clean": "pnpm -r clean",
+    "test:e2e": "node scripts/e2e.mjs",
     "compose:up": "docker compose -f deploy/compose/docker-compose.yml up -d --build",
     "compose:down": "docker compose -f deploy/compose/docker-compose.yml down",
     "compose:ps": "docker compose -f deploy/compose/docker-compose.yml ps",

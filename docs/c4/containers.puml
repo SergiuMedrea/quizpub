@@ -1,5 +1,5 @@
 @startuml containers
-' C4 level 2: containers (milestone 5).
+' C4 level 2: containers.
 !include <C4/C4_Container>
 
 title QuizPub - Containers (C4 level 2)
@@ -13,7 +13,7 @@ System_Boundary(quizpub, "QuizPub") {
   Container(mfeplayer, "Player micro frontend", "React, Module Federation remote", "Join with a code, answer, live leaderboard")
   Container(nginx, "nginx", "Load balancer, reverse proxy", "Only public port; round-robin of /api and /socket.io over 2 gateways; serves the micro frontends")
   Container(gateway, "Gateway x2", "NestJS, Socket.IO", "Public REST API, JWT issuing and JWKS, Socket.IO hub, results-card worker")
-  Container(game, "Game service", "NestJS", "Rooms, players, question timeline, timers, matchmaker")
+  Container(game, "Game service", "NestJS", "Rooms, players, question timeline, timers")
   Container(questions, "Questions service", "NestJS", "Question packs CRUD, random selection")
   Container(scoring, "Scoring service", "NestJS", "Scores answers, leaderboards, final results")
   Container(card, "results-card function", "FaaS: AWS Lambda handler, Node.js", "Renders the SVG results card of a finished game")

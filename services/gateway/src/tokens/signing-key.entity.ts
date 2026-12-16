@@ -3,7 +3,7 @@ import type { JWK } from 'jose';
 
 /**
  * An RSA key pair the gateway signs tokens with. Kept in the gateway database so
- * the key survives restarts and every gateway replica (milestone 5) signs with the
+ * the key survives restarts and every gateway replica signs with the
  * same key. The newest row is the active key; older rows stay in the JWKS so tokens
  * they signed still verify until they expire (key rotation).
  *

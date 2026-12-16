@@ -13,7 +13,7 @@ export interface HealthModuleOptions {
 
 /**
  * Adds GET /health (readiness, checks dependencies) and GET /health/live (liveness)
- * to a service. Used by Docker Compose healthchecks now and Kubernetes probes later.
+ * to a service. Used by the Docker Compose healthchecks.
  */
 @Module({})
 export class HealthModule {

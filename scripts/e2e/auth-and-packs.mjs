@@ -1,7 +1,7 @@
-// Milestone 2 smoke test: walks through auth and question packs against a running gateway.
+// Auth and question packs test: walks through auth and question packs against a running gateway.
 //
-//   node scripts/smoke-m2.mjs                        (nginx at http://localhost:15080)
-//   node scripts/smoke-m2.mjs http://localhost:15081  (another port, see deploy/compose/.env)
+//   node scripts/e2e/auth-and-packs.mjs                        (nginx at http://localhost:15080)
+//   node scripts/e2e/auth-and-packs.mjs http://localhost:15081  (another port, see deploy/compose/.env)
 //
 // Needs Node.js 22+ (built-in fetch). Every run registers a new host with a random email.
 
@@ -56,7 +56,7 @@ expect('GET /whoami without a token -> 401', (await call('GET', `${API}/whoami`)
 // --- host account
 const email = `host-${Date.now()}@quizpub.dev`;
 const password = 'correct-horse-battery';
-const registered = await call('POST', `${API}/auth/register`, { body: { email, password, displayName: 'Smoke Host' } });
+const registered = await call('POST', `${API}/auth/register`, { body: { email, password, displayName: 'Test Host' } });
 expect('POST /auth/register -> 201', registered.status, 201);
 expect('register again with the same email -> 409', (await call('POST', `${API}/auth/register`, { body: { email, password, displayName: 'x' } })).status, 409);
 expect('register with a short password -> 400', (await call('POST', `${API}/auth/register`, { body: { email: `x${email}`, password: 'short', displayName: 'x' } })).status, 400);
@@ -81,7 +81,7 @@ const random = await call('GET', `${API}/packs/${builtIn.id}/questions?random=3`
 expect('GET /packs/{id}/questions?random=3 -> 3 questions', random.body?.length, 3);
 expect('editing a built-in pack -> 403', (await call('PUT', `${API}/packs/${builtIn.id}`, { token: host, body: { name: 'Mine now' } })).status, 403);
 
-const created = await call('POST', `${API}/packs`, { token: host, body: { name: 'Smoke test pack', category: 'test' } });
+const created = await call('POST', `${API}/packs`, { token: host, body: { name: 'E2E auth-and-packs pack', category: 'test' } });
 expect('POST /packs -> 201', created.status, 201);
 const packId = created.body.id;
 

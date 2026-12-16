@@ -5,7 +5,7 @@ import { PacksService } from './packs.service';
 
 /**
  * GET /api/v1/questions/{id}/answer: the correct option of a question.
- * Service role only (Scoring, milestone 4); the gateway does not expose it.
+ * Service role only (Scoring); the gateway does not expose it.
  */
 @Controller('questions')
 @Roles(Role.Service)

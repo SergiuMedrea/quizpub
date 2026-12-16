@@ -1,7 +1,7 @@
 import type { EventEnvelope } from './messaging';
 
 /**
- * Kafka event schemas (milestone 4).
+ * Kafka event schemas.
  *
  * Every message on every topic is an EventEnvelope: { type, version, gameId, occurredAt, payload }.
  * The Kafka key is always the gameId (= the room id: one room plays one game), so all events

@@ -12,8 +12,7 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
 
 /**
  * Game service: room lifecycle (LOBBY, QUESTION_OPEN, QUESTION_CLOSED, FINISHED),
- * room codes, players, timers and (milestone 7) the quick-match worker.
- * Since milestone 4 it also publishes what happens in each game to the game.events
+ * room codes, players and question timers. It also publishes what happens in each game to the game.events
  * Kafka topic, through a transactional outbox (src/outbox).
  *
  * Connection settings come from environment variables (set in docker-compose.yml);

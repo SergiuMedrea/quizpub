@@ -1,7 +1,7 @@
-// Milestone 3 smoke test: plays a whole game over REST against a running gateway.
+// Game flow test: plays a whole game over REST against a running gateway.
 //
-//   node scripts/smoke-m3.mjs                        (nginx at http://localhost:15080)
-//   node scripts/smoke-m3.mjs http://localhost:15081  (another port, see deploy/compose/.env)
+//   node scripts/e2e/game-flow.mjs                        (nginx at http://localhost:15080)
+//   node scripts/e2e/game-flow.mjs http://localhost:15081  (another port, see deploy/compose/.env)
 //
 // Needs Node.js 22+ (built-in fetch). Takes about 10 seconds, because it waits once
 // for a question timer to run out. Every run registers new hosts with random emails.
@@ -48,11 +48,11 @@ console.log(`Gateway: ${BASE}\n`);
 // --- two hosts, and a small pack with short timers
 const password = 'correct-horse-battery';
 const stamp = Date.now();
-const host = (await call('POST', `${API}/auth/register`, { body: { email: `m3-host-${stamp}@quizpub.dev`, password, displayName: 'Quiz Master' } })).body.accessToken;
-const otherHost = (await call('POST', `${API}/auth/register`, { body: { email: `m3-other-${stamp}@quizpub.dev`, password, displayName: 'Other Host' } })).body.accessToken;
+const host = (await call('POST', `${API}/auth/register`, { body: { email: `game-flow-host-${stamp}@quizpub.dev`, password, displayName: 'Quiz Master' } })).body.accessToken;
+const otherHost = (await call('POST', `${API}/auth/register`, { body: { email: `game-flow-other-${stamp}@quizpub.dev`, password, displayName: 'Other Host' } })).body.accessToken;
 expect('two hosts registered', typeof host === 'string' && typeof otherHost === 'string', true);
 
-const pack = (await call('POST', `${API}/packs`, { token: host, body: { name: 'Milestone 3 pack', category: 'test' } })).body;
+const pack = (await call('POST', `${API}/packs`, { token: host, body: { name: 'E2E game-flow pack', category: 'test' } })).body;
 for (const [i, text] of ['First question?', 'Second question?', 'Third question?'].entries()) {
   await call('POST', `${API}/packs/${pack.id}/questions`, {
     token: host,

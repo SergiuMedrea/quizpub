@@ -63,7 +63,7 @@ export class PacksService {
 
   /**
    * Hosts get the full questions (they edit them). Services get the public view without
-   * the correct answer: the Game service forwards questions to phones in milestone 3.
+   * the correct answer: the Game service forwards questions to phones.
    */
   async listQuestions(packId: string, user: AuthUser, random?: number): Promise<Array<QuestionDto | PublicQuestionDto>> {
     await this.findReadablePack(packId, user);

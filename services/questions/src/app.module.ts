@@ -10,8 +10,7 @@ import { PingController } from './ping.controller';
 const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:15432/questions');
 
 /**
- * Questions service: question packs and questions CRUD, random selection,
- * optional import from the Open Trivia DB API (later).
+ * Questions service: question packs and questions CRUD, random selection.
  *
  * Connection settings come from environment variables (set in docker-compose.yml);
  * the defaults point at the Compose infrastructure published on localhost for `pnpm dev`.

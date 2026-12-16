@@ -41,7 +41,7 @@ const UNIQUE_VIOLATION = '23505';
  * moment the host pressed "next", or the host double-clicked), the WHERE matches nothing,
  * `affected` is 0, and we answer 409 instead of corrupting the game.
  *
- * Milestone 4: every state change also queues an event for the game.events Kafka topic
+ * Every state change also queues an event for the game.events Kafka topic
  * (RoomCreated, PlayerJoined, QuestionOpened, QuestionClosed, GameFinished) in the same
  * transaction, through the outbox (see outbox.service.ts). Scoring builds the scores from them.
  */

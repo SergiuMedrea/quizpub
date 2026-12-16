@@ -8,8 +8,7 @@ import { env } from '../env';
  * (Game and Gateway produce, Scoring consumes and produces).
  *
  * We use kafkajs directly instead of Nest's Kafka "microservice transport": the code that
- * reads and writes Kafka stays visible (consumer groups, keys, offsets), which is the point
- * of this milestone.
+ * reads and writes Kafka stays visible (consumer groups, keys, offsets).
  */
 
 /**

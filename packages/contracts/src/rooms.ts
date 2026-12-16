@@ -34,9 +34,8 @@ export interface PlayerDto {
 }
 
 /**
- * The question on screen right now. Never contains the correct answer: the plan's rule
- * is that the correct option does not leave the backend before the question closes
- * (Scoring reveals it from milestone 4 on).
+ * The question on screen right now. Never contains the correct answer: the correct
+ * option does not leave the backend before the question closes (Scoring reveals it).
  */
 export interface CurrentQuestionDto {
   /** 1-based, for "Question 3 of 10". */

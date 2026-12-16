@@ -6,9 +6,8 @@ import { env, ServiceHttpClient } from '@quizpub/nest-common';
  * token ("token relay"), so Questions sees the real host and can apply its ownership
  * rules. Errors from Questions (400, 403, 404, ...) are passed back unchanged; if
  * Questions can't be reached the gateway answers 502 Bad Gateway.
- *
- * The request logic itself moved to ServiceHttpClient in nest-common (milestone 3),
- * because GameClient here and the Game service need exactly the same thing.
+ * The request logic lives in ServiceHttpClient (nest-common), shared with GameClient
+ * and the Game service.
  */
 @Injectable()
 export class QuestionsClient extends ServiceHttpClient {

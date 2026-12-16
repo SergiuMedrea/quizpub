@@ -1,4 +1,4 @@
-# QuizPub development stack (milestone 5: auth, questions, rooms and game flow, answers and
+# QuizPub stack (auth, questions, rooms and game flow, answers and
 # scoring through Kafka, live notifications over Socket.IO on two load-balanced gateways,
 # RabbitMQ results-card jobs, a FaaS function, micro frontends, infrastructure).
 #
@@ -144,7 +144,7 @@ services:
       SERVICE_CLIENT_ID: scoring
       SERVICE_CLIENT_SECRET: ${SCORING_CLIENT_SECRET:-dev-scoring-secret}
 
-  # ------------------------------------------------ FaaS function (milestone 5)
+  # ------------------------------------------------ FaaS function
   # AWS Lambda-style function in the official Lambda base image (Runtime Interface Emulator).
   # Published on 127.0.0.1 only so you can invoke it by hand (see README).
   results-card:
@@ -155,7 +155,7 @@ services:
     ports:
       - "127.0.0.1:${RESULTS_CARD_PORT:-15090}:8080"
 
-  # --------------------------------------------- micro frontends (milestone 5)
+  # --------------------------------------------- micro frontends
   mfe-shell:
     <<: *frontend
     build:

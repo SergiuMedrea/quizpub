@@ -11,14 +11,14 @@ const scoresKey = (gameId: string) => `quizpub:leaderboard:${gameId}`;
 const namesKey = (gameId: string) => `quizpub:leaderboard:${gameId}:names`;
 
 /**
- * The live leaderboards, one Redis sorted set per game (as in the plan):
+ * The live leaderboards, one Redis sorted set per game:
  *
  *   quizpub:leaderboard:{gameId}         sorted set   member = playerId, score = points
  *   quizpub:leaderboard:{gameId}:names   hash         playerId -> nickname
  *
  * A sorted set keeps its members ordered by score, so "top 10" (ZRANGE ... REV) and
  * "what's my position" (ZCOUNT of higher scores) are cheap even with many readers.
- * Redis is shared by every Scoring replica, and in milestone 5 the gateway can read the
+ * Redis is shared by every Scoring replica, and the gateway can read the
  * same keys to push leaderboards over Socket.IO.
  *
  * Redis is a fast copy, not the source of truth: the facts in Postgres are. If Redis

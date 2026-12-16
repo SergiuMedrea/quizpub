@@ -20,7 +20,7 @@ import { ScoringService } from './scoring.service';
 const REPLAY_TIMEOUT_MS = 20_000;
 
 /**
- * The milestone's "done when": a replay gives the same result.
+ * Replay check: rebuilding a game from Kafka must give the same result.
  *
  * check() reads game.events and answers.submitted from the very first message with a
  * throwaway consumer group (so it doesn't move the real "scoring" group's offsets), keeps

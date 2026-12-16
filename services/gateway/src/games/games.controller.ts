@@ -25,13 +25,13 @@ import { ScoringClient } from './scoring.client';
 import { SubmitAnswerDto } from './submit-answer.dto';
 
 /**
- * Public /api/v1/games (milestone 4). A game's id is its room's id.
+ * Public /api/v1/games. A game's id is its room's id.
  *
  *   player:      POST /games/{id}/answers                     -> 202, the answer goes to Kafka
  *   host/player: GET  /games/{id}/leaderboard                 -> from Scoring
  *   host/player: GET  /games/{id}/players/{playerId}/result   -> from Scoring (players: only their own)
  *   host:        POST /games/{id}/replay                      -> Scoring recomputes from Kafka and compares
- *   host/player: GET  /games/{id}/results-card                -> SVG made by the FaaS function (milestone 5)
+ *   host/player: GET  /games/{id}/results-card                -> SVG made by the FaaS function
  *
  * Reads are forwarded to Scoring with the caller's own token (token relay); Scoring decides
  * who may see which game.

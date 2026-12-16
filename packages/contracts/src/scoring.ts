@@ -1,7 +1,7 @@
 import type { LeaderboardEntry } from './events';
 
 /**
- * The points rules (milestone 4). They live in contracts so the frontends (milestone 6)
+ * The points rules. They live in contracts so the frontends
  * can explain them on screen with the same numbers Scoring uses.
  *
  *   correct, on time:  MinPoints .. MaxPoints, more the faster the answer

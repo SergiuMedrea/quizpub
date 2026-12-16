@@ -1,8 +1,8 @@
-// Milestone 4 smoke test: plays a game where players answer, then checks the scores that
+// Scoring test: plays a game where players answer, then checks the scores that
 // the Scoring service computed from Kafka, and that replaying Kafka gives the same result.
 //
-//   node scripts/smoke-m4.mjs                        (nginx at http://localhost:15080)
-//   node scripts/smoke-m4.mjs http://localhost:15081  (another port, see deploy/compose/.env)
+//   node scripts/e2e/scoring.mjs                        (nginx at http://localhost:15080)
+//   node scripts/e2e/scoring.mjs http://localhost:15081  (another port, see deploy/compose/.env)
 //
 // Needs Node.js 22+ (built-in fetch) and the whole stack running. Takes about 15 seconds:
 // it waits once for a question timer, and a few times for Scoring to catch up with Kafka.
@@ -62,11 +62,11 @@ console.log(`Gateway: ${BASE}\n`);
 // --- setup: a host, a pack with known answers, a room with three players, a second room
 const password = 'correct-horse-battery';
 const stamp = Date.now();
-const host = (await call('POST', `${API}/auth/register`, { body: { email: `m4-host-${stamp}@quizpub.dev`, password, displayName: 'Quiz Master' } })).body.accessToken;
-const otherHost = (await call('POST', `${API}/auth/register`, { body: { email: `m4-other-${stamp}@quizpub.dev`, password, displayName: 'Other Host' } })).body.accessToken;
+const host = (await call('POST', `${API}/auth/register`, { body: { email: `scoring-host-${stamp}@quizpub.dev`, password, displayName: 'Quiz Master' } })).body.accessToken;
+const otherHost = (await call('POST', `${API}/auth/register`, { body: { email: `scoring-other-${stamp}@quizpub.dev`, password, displayName: 'Other Host' } })).body.accessToken;
 expect('two hosts registered', typeof host === 'string' && typeof otherHost === 'string', true);
 
-const pack = (await call('POST', `${API}/packs`, { token: host, body: { name: 'Milestone 4 pack', category: 'test' } })).body;
+const pack = (await call('POST', `${API}/packs`, { token: host, body: { name: 'E2E scoring pack', category: 'test' } })).body;
 // Game picks the questions in random order, so the script finds each one's answer by its text.
 const TIME_LIMIT = 5;
 const CORRECT = { 'Question 1?': 0, 'Question 2?': 1, 'Question 3?': 2 };
