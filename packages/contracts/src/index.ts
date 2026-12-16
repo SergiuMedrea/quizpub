@@ -7,3 +7,4 @@ export * from './questions';
 export * from './rooms';
 export * from './events';
 export * from './scoring';
+export * from './realtime';

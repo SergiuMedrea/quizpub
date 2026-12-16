@@ -1,11 +1,11 @@
 // Milestone 2 smoke test: walks through auth and question packs against a running gateway.
 //
-//   node scripts/smoke-m2.mjs                        (gateway at http://localhost:3000)
-//   node scripts/smoke-m2.mjs http://localhost:3100  (another port, see deploy/compose/.env)
+//   node scripts/smoke-m2.mjs                        (nginx at http://localhost:15080)
+//   node scripts/smoke-m2.mjs http://localhost:15081  (another port, see deploy/compose/.env)
 //
 // Needs Node.js 22+ (built-in fetch). Every run registers a new host with a random email.
 
-const BASE = (process.argv[2] ?? process.env.GATEWAY_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const BASE = (process.argv[2] ?? process.env.GATEWAY_URL ?? 'http://localhost:15080').replace(/\/$/, '');
 const API = `${BASE}/api/v1`;
 let failures = 0;
 

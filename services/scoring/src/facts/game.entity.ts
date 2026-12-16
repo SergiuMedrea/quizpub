@@ -4,7 +4,7 @@ import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
  * What Scoring knows about one game. Table `games` in the scoring database.
  *
  * The first columns are facts copied from game.events (RoomCreated, GameFinished).
- * The last three are Scoring's own bookkeeping: the scores it computed last time, and a
+ * The last columns are Scoring's own bookkeeping: the scores it computed last time, and a
  * version counter that grows every time those scores change.
  */
 @Entity('games')
@@ -34,6 +34,10 @@ export class ScoringGame {
   /** The last computed scores, playerId -> points. Used to compute "delta" and to skip publishing when nothing changed. */
   @Column({ type: 'jsonb', default: {} })
   scores!: Record<string, number>;
+
+  /** True once game.results (Kafka) and the results-card job (RabbitMQ) went out for the finished game. */
+  @Column({ type: 'boolean', default: false })
+  resultsPublished!: boolean;
 
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt!: Date;

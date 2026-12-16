@@ -5,26 +5,29 @@ A live multiplayer trivia pub quiz built for the UBB Service Oriented Architectu
 A host opens a room on a big screen, players join from their phones with a room code or quick match,
 answer timed questions and watch a leaderboard update after every answer. The system is a TypeScript
 monorepo of NestJS microservices behind an API gateway, with Kafka, RabbitMQ, Redis, React micro
-frontends (Module Federation) and an OpenFaaS function.
+frontends (Module Federation) and a FaaS function (AWS Lambda style).
 
 ## Repository layout
 
 ```
 packages/contracts       Shared constants, DTOs and event schemas (no framework code)
 packages/nest-common     Shared NestJS code: service bootstrap, /health module, JWT auth guards
-services/gateway         Public REST API (port 3000): accounts, tokens, JWKS, forwards to services
+services/gateway         Public REST API + Socket.IO (port 3000, 2 instances): accounts, tokens, JWKS, forwards to services
 services/game            Rooms, players, question timers and game flow (port 3001)
 services/questions       Question packs and questions (port 3002)
 services/scoring         Scoring and leaderboards (port 3003)
 deploy/compose           docker-compose.yml and .env.example
 deploy/postgres          Creates one database per service on first start
 deploy/kafka             Creates the Kafka topics (one-shot init job)
+deploy/nginx             Load balancer / reverse proxy config (the only public port, 15080)
+functions/results-card   FaaS function: renders the results card (AWS Lambda handler)
+frontends/shell          Micro frontend shell (Module Federation host)
+frontends/host           Micro frontend for the quiz host (remote)
+frontends/player         Micro frontend for players (remote)
+frontends/common         Small shared browser helpers (REST + Socket.IO)
 docs/c4                  C4 diagrams as PlantUML (context, containers)
-scripts                  smoke-m2.mjs, smoke-m3.mjs, smoke-m4.mjs: end-to-end checks of milestones 2 to 4
+scripts                  smoke-m2.mjs ... smoke-m5.mjs: end-to-end checks of milestones 2 to 5
 ```
-
-Planned folders: `functions/results-card`, `frontends/{shell,player,host,admin}`, `deploy/k8s`,
-`deploy/nginx`, `tutorial/`.
 
 ## Run everything with Docker Compose
 
@@ -42,20 +45,22 @@ the services wait for the infrastructure, so when `ps` shows all of them as `hea
 Check the gateway, which also checks every dependency and the three other services:
 
 ```bash
-curl http://localhost:3000/health
+curl http://localhost:15080/health
 ```
 
 | What | URL / port | Notes |
 | --- | --- | --- |
-| Gateway | http://localhost:3000/health | REST API under `/api/v1` |
-| Gateway API docs (Swagger UI) | http://localhost:3000/api/docs | "Authorize" takes a bearer token |
-| Gateway JWKS | http://localhost:3000/.well-known/jwks.json | Public keys that verify every token |
+| **Web app (play here)** | http://localhost:15080 | nginx: shell + host and player micro frontends |
+| Gateway (through nginx) | http://localhost:15080/health | REST API under `/api/v1`, Socket.IO at `/socket.io` |
+| Gateway API docs (Swagger UI) | http://localhost:15080/api/docs | "Authorize" takes a bearer token |
+| Gateway JWKS | http://localhost:15080/.well-known/jwks.json | Public keys that verify every token |
 | RabbitMQ management UI | http://localhost:15672 | user `quizpub`, password `quizpub` |
 | Kafka UI (optional) | http://localhost:18081 | start with `--profile tools` |
 | PostgreSQL | localhost:15432 | databases `gateway`, `game`, `questions`, `scoring` |
 | Redis | localhost:16379 | |
 | Kafka (host clients) | localhost:19094 | containers use `kafka:9092` |
 | RabbitMQ AMQP | localhost:15673 | containers use `rabbitmq:5672` |
+| results-card function | http://localhost:15090 | Lambda invoke API, see milestone 5 |
 
 Every host port can be changed in `deploy/compose/.env` (see `.env.example`). The defaults avoid the
 standard ports (5432, 6379, ...) so they don't clash with a local Postgres or Redis, or with port
@@ -63,8 +68,9 @@ ranges that Windows and Hyper-V reserve. If `up` fails with "ports are not avail
 forbidden", list the reserved ranges with `netsh interface ipv4 show excludedportrange protocol=tcp`
 and pick a free port in `.env`.
 
-Infrastructure ports are bound to `127.0.0.1` only. Game, Questions and Scoring are not published;
-they are reachable only inside the Docker network, as the plan requires.
+Infrastructure ports are bound to `127.0.0.1` only. The only public port is nginx (15080). The two
+gateways, Game, Questions and Scoring are not published; they are reachable only inside the Docker
+network, as the plan requires.
 
 Stop with `docker compose -f deploy/compose/docker-compose.yml down` (add `-v` to delete the data volumes).
 
@@ -128,7 +134,7 @@ read-only) and their own packs.
 Check milestone 2 end to end (Node.js 22.12+ on the host, stack running):
 
 ```bash
-node scripts/smoke-m2.mjs http://localhost:3000
+node scripts/smoke-m2.mjs http://localhost:15080
 ```
 
 Check that an internal service refuses a call without a token (it is not published, so ask from
@@ -163,7 +169,7 @@ correct answers. Answers and scoring arrive in milestone 4 (next section).
 Play a whole game end to end (takes about 10 seconds):
 
 ```bash
-node scripts/smoke-m3.mjs http://localhost:3000
+node scripts/smoke-m3.mjs http://localhost:15080
 ```
 
 ## Answers and scoring through Kafka (milestone 4)
@@ -197,7 +203,7 @@ reset the run. A question is scored only when it closes, so the leaderboard neve
 Play a game with answers and check the scores and the replay (takes about 15 seconds):
 
 ```bash
-node scripts/smoke-m4.mjs http://localhost:3000
+node scripts/smoke-m4.mjs http://localhost:15080
 ```
 
 Watch the events go by:
@@ -215,6 +221,95 @@ docker compose -f deploy/compose/docker-compose.yml exec postgres psql -U quizpu
 docker compose -f deploy/compose/docker-compose.yml exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group scoring --reset-offsets --to-earliest --all-topics --execute
 docker compose -f deploy/compose/docker-compose.yml start scoring
 ```
+
+## Live notifications, load balancing, RabbitMQ, FaaS and micro frontends (milestone 5)
+
+```
+browser --> nginx :15080 --+--> gateway-1 --+                     Redis (Socket.IO adapter, pub/sub)
+                           +--> gateway-2 --+  both consume Kafka game.events + leaderboard.updated
+                           +--> mfe-shell, mfe-host, mfe-player (static micro frontends)
+
+Scoring --(game over)--> RabbitMQ results-card.render --> one gateway --> results-card function (FaaS)
+                                                              |--> Redis (card) --> Socket.IO "ResultsCardReady"
+```
+
+- **Load balancing (nginx).** `deploy/nginx/nginx.conf` round-robins `/api`, `/health` and
+  `/socket.io` over `gateway-1` and `gateway-2`, and adds an `X-Upstream` header that shows which
+  one answered. If a gateway stops, nginx moves to the other one. No sticky sessions are needed:
+  the browsers use the WebSocket transport only.
+- **Server-side notifications (Socket.IO + Redis).** The gateway hosts a Socket.IO endpoint. A
+  browser connects with its JWT (`auth: { token }`, refused in the handshake if invalid), emits
+  `join { gameId }` and then receives `event` messages: `PlayerJoined`, `QuestionOpened`,
+  `QuestionClosed`, `GameFinished`, `LeaderboardUpdated` and `ResultsCardReady` (contract:
+  `packages/contracts/src/realtime.ts`). Both gateways read Kafka in one consumer group, so each
+  event is read once, and the Socket.IO **Redis adapter** delivers it to the sockets on both
+  gateways. The host and a player can sit on different gateways and still see the same game.
+- **Message broker (RabbitMQ).** When a game is over, Scoring sends a persistent
+  "render the results card" job to the `quizpub.jobs` exchange, queue `results-card.render`. Both
+  gateways consume it as competing consumers (prefetch 1, manual ack), so exactly one renders the
+  card. A failed job goes to the dead-letter queue `results-card.render.dlq`. This is a job for one
+  worker, which is why it goes through a queue and not through Kafka.
+- **FaaS.** `functions/results-card/index.mjs` is a stateless AWS Lambda handler (event in, SVG out).
+  It runs in the official Lambda base image, whose Runtime Interface Emulator serves the Lambda
+  invoke API, and deploys to AWS Lambda unchanged. The gateway invokes it, stores the SVG in Redis
+  for a day and pushes `ResultsCardReady`. `GET /api/v1/games/{id}/results-card` (host or players
+  of the game) returns it.
+- **Micro frontends (Module Federation).** `frontends/shell` is the host application; it loads
+  `frontends/host` (quiz host screen) and `frontends/player` (phone screen) at runtime from their own
+  containers (`/mfe/host/remoteEntry.js`, `/mfe/player/remoteEntry.js`) and shares one React with
+  them. Each remote is built and deployed on its own, and the shell shows a message instead of
+  crashing if one of them is down. They call the REST API through nginx and follow the game over
+  Socket.IO.
+
+Check milestone 5 end to end (sockets on both gateways, pushed events, RabbitMQ job, function, card):
+
+```bash
+node scripts/smoke-m5.mjs http://localhost:15080
+```
+
+### Walkthrough: play a game in the browser (Windows cmd)
+
+```bat
+cd C:\Users\mserg\Desktop\Faculta\Master\Sem3\SOA\quizpub
+docker compose -f deploy/compose/docker-compose.yml up -d --build
+docker compose -f deploy/compose/docker-compose.yml ps
+start http://localhost:15080/#/host
+```
+
+1. Wait until `ps` shows the services as `healthy` (`lb` starts last).
+2. In the browser tab that opened: **Host a quiz**, "No account yet? Register", then pick the
+   "General knowledge" pack and **Create room**. Note the 6-letter code.
+3. Open a second window in private mode (or a phone on the same network, using your PC's IP
+   instead of localhost) at `http://localhost:15080`, choose **Play**, type the code and a nickname.
+   The host screen shows the player at once (pushed, no refresh).
+4. Host: **Start game**. The player sees the question, taps an answer; the host clicks
+   **Skip question** / **Next question**, and both leaderboards update live. **End game** at the end.
+5. A moment later both screens show the results card (Scoring, RabbitMQ, gateway, function, Socket.IO).
+   The small grey text at the top says which gateway each browser's socket is on: usually different ones.
+
+Show the pieces working:
+
+```bat
+:: load balancing: run a few times, X-Upstream alternates between the two gateways
+curl -s -D - -o NUL http://localhost:15080/health | findstr X-Upstream
+
+:: failover: stop one gateway, the app keeps working; start it again
+docker compose -f deploy/compose/docker-compose.yml stop gateway-2
+docker compose -f deploy/compose/docker-compose.yml start gateway-2
+
+:: which gateway rendered each card (competing consumers) and which sockets joined where
+docker compose -f deploy/compose/docker-compose.yml logs gateway-1 gateway-2 | findstr /C:"Results card" /C:"follows game"
+
+:: call the FaaS function directly (Lambda invoke API)
+curl -s -X POST http://localhost:15090/2015-03-31/functions/function/invocations -d "{\"gameId\":\"demo\",\"code\":\"ABC123\",\"packName\":\"Demo\",\"results\":{\"finishedAt\":\"now\",\"ranking\":[{\"rank\":1,\"nickname\":\"Ana\",\"score\":1500}]}}"
+```
+
+RabbitMQ: http://localhost:15672 (quizpub / quizpub), tab **Queues**: `results-card.render` with
+2 consumers (the gateways) and the dead-letter queue.
+
+Notes: the host's access token lasts 15 minutes; after that the host page asks to log in again.
+The micro frontends are built only inside Docker (`pnpm --filter "./frontends/**" build` also works
+on the host and puts each one in its `dist` folder).
 
 ## Documentation
 

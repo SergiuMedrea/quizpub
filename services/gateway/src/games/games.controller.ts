@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Headers,
+  HttpCode,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import {
   Role,
   type AuthUser,
@@ -6,7 +17,9 @@ import {
   type PlayerResultDto,
   type ReplayCheckDto,
 } from '@quizpub/contracts';
-import { CurrentUser, Roles } from '@quizpub/nest-common';
+import { CurrentUser, extractBearerToken, Roles } from '@quizpub/nest-common';
+import { GameAccess } from '../realtime/game-access.service';
+import { ResultsCardStore } from '../realtime/results-card.store';
 import { AnswersPublisher } from './answers.publisher';
 import { ScoringClient } from './scoring.client';
 import { SubmitAnswerDto } from './submit-answer.dto';
@@ -18,6 +31,7 @@ import { SubmitAnswerDto } from './submit-answer.dto';
  *   host/player: GET  /games/{id}/leaderboard                 -> from Scoring
  *   host/player: GET  /games/{id}/players/{playerId}/result   -> from Scoring (players: only their own)
  *   host:        POST /games/{id}/replay                      -> Scoring recomputes from Kafka and compares
+ *   host/player: GET  /games/{id}/results-card                -> SVG made by the FaaS function (milestone 5)
  *
  * Reads are forwarded to Scoring with the caller's own token (token relay); Scoring decides
  * who may see which game.
@@ -27,6 +41,8 @@ export class GamesController {
   constructor(
     private readonly answers: AnswersPublisher,
     private readonly scoring: ScoringClient,
+    private readonly access: GameAccess,
+    private readonly cards: ResultsCardStore,
   ) {}
 
   @Post(':id/answers')
@@ -57,5 +73,20 @@ export class GamesController {
   @Roles(Role.Host)
   replay(@Param('id', ParseUUIDPipe) id: string, @Headers('authorization') auth: string) {
     return this.scoring.request<ReplayCheckDto>('POST', `/games/${id}/replay`, auth);
+  }
+
+  /** 404 until the game is over and the card job went through RabbitMQ and the function. */
+  @Get(':id/results-card')
+  @Roles(Role.Host, Role.Player)
+  @Header('Content-Type', 'image/svg+xml')
+  async resultsCard(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+    @Headers('authorization') auth: string,
+  ) {
+    await this.access.assertCanFollow(user, extractBearerToken(auth) ?? '', id);
+    const svg = await this.cards.get(id);
+    if (!svg) throw new NotFoundException('The results card is not ready yet');
+    return svg;
   }
 }

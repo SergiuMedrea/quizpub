@@ -14,7 +14,8 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
 /**
  * Scoring service: consumes game.events and answers.submitted from Kafka, looks up the
  * correct answers in Questions, computes time-based points with a streak bonus, keeps the
- * leaderboards in Redis sorted sets, and publishes leaderboard.updated and game.results.
+ * leaderboards in Redis sorted sets, and publishes leaderboard.updated and game.results
+ * (Kafka) and a results-card job per finished game (RabbitMQ).
  *
  * Its own database `scoring` holds the facts it has read (games, players, rounds, answers)
  * and the answer keys; nobody else reads it (database per service).
@@ -39,6 +40,7 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
         tcpCheckFromUrl('postgres', DATABASE_URL, 5432),
         tcpCheckFromUrl('redis', env('REDIS_URL', 'redis://localhost:16379'), 6379),
         ...tcpChecksFromBrokers('kafka', env('KAFKA_BROKERS', 'localhost:19094')),
+        tcpCheckFromUrl('rabbitmq', env('RABBITMQ_URL', 'amqp://quizpub:quizpub@localhost:15673'), 5672),
       ],
     }),
     ScoringModule,

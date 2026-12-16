@@ -3,14 +3,16 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import {
   GameEventType,
   KafkaTopic,
+  Rabbit,
   ScoringEventType,
   ServiceName,
   type EventEnvelope,
   type GameResultsPayload,
   type LeaderboardUpdatedPayload,
   type QuestionOpenedPayload,
+  type ResultsCardJob,
 } from '@quizpub/contracts';
-import { createKafka, envelope, EventPublisher } from '@quizpub/nest-common';
+import { createKafka, envelope, EventPublisher, JobPublisher } from '@quizpub/nest-common';
 import { DataSource } from 'typeorm';
 import { ScoringGame } from '../facts/game.entity';
 import { AnswerKeysService } from './answer-keys.service';
@@ -37,6 +39,8 @@ const TOP_N = 10;
 export class ScoringService implements OnApplicationShutdown {
   private readonly logger = new Logger(ScoringService.name);
   private readonly publisher = new EventPublisher(createKafka(`${ServiceName.Scoring}-publisher`));
+  /** RabbitMQ work queue for background jobs (milestone 5). */
+  private readonly jobs = new JobPublisher();
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -47,6 +51,7 @@ export class ScoringService implements OnApplicationShutdown {
 
   async onApplicationShutdown(): Promise<void> {
     await this.publisher.disconnect();
+    await this.jobs.close();
   }
 
   /** Called by the Kafka consumer for every message of game.events and answers.submitted. */
@@ -75,10 +80,12 @@ export class ScoringService implements OnApplicationShutdown {
 
       const players = await this.score(facts);
       const scores = Object.fromEntries(players.map((p) => [p.playerId, p.score]));
-      if (sameScores(scores, game.scores) && game.version > 0) return; // nothing new to tell anyone
+      // Nothing new to tell anyone, unless the game just finished and its results weren't announced yet.
+      const announceResults = !!game.finishedAt && !game.resultsPublished;
+      if (sameScores(scores, game.scores) && game.version > 0 && !announceResults) return;
 
       const version = game.version + 1;
-      await m.update(ScoringGame, { id: gameId }, { version, scores });
+      await m.update(ScoringGame, { id: gameId }, { version, scores, resultsPublished: !!game.finishedAt });
       const ranking = rank(players);
       await this.leaderboards.write(gameId, ranking);
 
@@ -94,6 +101,10 @@ export class ScoringService implements OnApplicationShutdown {
       if (game.finishedAt) {
         const results: GameResultsPayload = { version, finishedAt: game.finishedAt.toISOString(), ranking };
         await this.publisher.publish(KafkaTopic.GameResults, [envelope(ScoringEventType.GameResults, gameId, results)]);
+        // A job, not an event: exactly one gateway must render the card, so it goes to a
+        // RabbitMQ work queue (competing consumers, ack, dead-lettering) instead of Kafka.
+        const job: ResultsCardJob = { gameId, code: game.code, packName: game.packName, results };
+        await this.jobs.publish(Rabbit.ResultsCardQueue, job);
       }
       this.logger.log(
         `Game ${game.code} leaderboard v${version}: ${ranking.map((e) => `${e.nickname} ${e.score}`).join(', ') || 'no players'}`,

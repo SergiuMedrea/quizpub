@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Logger, ValidationPipe, type Type } from '@nestjs/common';
+import { Logger, ValidationPipe, type INestApplication, type Type } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { API_PREFIX, DEFAULT_PORTS, JWKS_PATH, type ServiceName } from '@quizpub/contracts';
@@ -12,7 +12,12 @@ export const DOCS_PATH = 'api/docs';
  * health endpoints at /health, request validation, OpenAPI docs at /api/docs,
  * graceful shutdown on SIGTERM (Docker, Kubernetes).
  */
-export async function bootstrapService(service: ServiceName, appModule: Type<unknown>): Promise<void> {
+export async function bootstrapService(
+  service: ServiceName,
+  appModule: Type<unknown>,
+  /** Extra setup before listening (the gateway plugs in its Socket.IO adapter here). */
+  configure?: (app: INestApplication) => Promise<void> | void,
+): Promise<void> {
   const logger = new Logger(`${service}-service`);
   const app = await NestFactory.create(appModule, { bufferLogs: false });
 
@@ -38,6 +43,8 @@ export async function bootstrapService(service: ServiceName, appModule: Type<unk
     .addSecurityRequirements('bearer')
     .build();
   SwaggerModule.setup(DOCS_PATH, app, () => SwaggerModule.createDocument(app, config));
+
+  await configure?.(app);
 
   const port = Number(process.env.PORT ?? DEFAULT_PORTS[service]);
   await app.listen(port, '0.0.0.0');

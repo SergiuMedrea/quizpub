@@ -1,13 +1,13 @@
 // Milestone 4 smoke test: plays a game where players answer, then checks the scores that
 // the Scoring service computed from Kafka, and that replaying Kafka gives the same result.
 //
-//   node scripts/smoke-m4.mjs                        (gateway at http://localhost:3000)
-//   node scripts/smoke-m4.mjs http://localhost:3100  (another port, see deploy/compose/.env)
+//   node scripts/smoke-m4.mjs                        (nginx at http://localhost:15080)
+//   node scripts/smoke-m4.mjs http://localhost:15081  (another port, see deploy/compose/.env)
 //
 // Needs Node.js 22+ (built-in fetch) and the whole stack running. Takes about 15 seconds:
 // it waits once for a question timer, and a few times for Scoring to catch up with Kafka.
 
-const BASE = (process.argv[2] ?? process.env.GATEWAY_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const BASE = (process.argv[2] ?? process.env.GATEWAY_URL ?? 'http://localhost:15080').replace(/\/$/, '');
 const API = `${BASE}/api/v1`;
 let failures = 0;
 

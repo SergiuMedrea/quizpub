@@ -1,0 +1,15 @@
+{
+  "name": "@quizpub/web-common",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiny browser helpers shared by the micro frontends: REST calls through the gateway and the Socket.IO subscription",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "socket.io-client": "^4.8.3"
+  },
+  "devDependencies": {
+    "@quizpub/contracts": "workspace:*"
+  }
+}

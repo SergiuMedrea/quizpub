@@ -1,12 +1,12 @@
 // Milestone 3 smoke test: plays a whole game over REST against a running gateway.
 //
-//   node scripts/smoke-m3.mjs                        (gateway at http://localhost:3000)
-//   node scripts/smoke-m3.mjs http://localhost:3100  (another port, see deploy/compose/.env)
+//   node scripts/smoke-m3.mjs                        (nginx at http://localhost:15080)
+//   node scripts/smoke-m3.mjs http://localhost:15081  (another port, see deploy/compose/.env)
 //
 // Needs Node.js 22+ (built-in fetch). Takes about 10 seconds, because it waits once
 // for a question timer to run out. Every run registers new hosts with random emails.
 
-const BASE = (process.argv[2] ?? process.env.GATEWAY_URL ?? 'http://localhost:3000').replace(/\/$/, '');
+const BASE = (process.argv[2] ?? process.env.GATEWAY_URL ?? 'http://localhost:15080').replace(/\/$/, '');
 const API = `${BASE}/api/v1`;
 let failures = 0;
 

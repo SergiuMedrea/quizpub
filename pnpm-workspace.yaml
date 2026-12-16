@@ -1,9 +1,7 @@
 packages:
   - "packages/*"
   - "services/*"
-  # Added in later milestones:
-  # - "functions/*"
-  # - "frontends/*"
+  - "frontends/*"
 
 onlyBuiltDependencies:
   - "@nestjs/core"

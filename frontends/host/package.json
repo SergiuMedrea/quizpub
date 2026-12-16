@@ -1,0 +1,26 @@
+{
+  "name": "@quizpub/web-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Micro frontend for the quiz host: login, create a room, run the game, live leaderboard",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview --port 5171",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@quizpub/web-common": "workspace:*"
+  },
+  "devDependencies": {
+    "@module-federation/vite": "^1.26.1",
+    "@quizpub/contracts": "workspace:*",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.4"
+  }
+}

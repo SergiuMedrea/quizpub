@@ -7,6 +7,7 @@ import { IdentityModule } from './identity/identity.module';
 import { RefreshToken } from './identity/refresh-token.entity';
 import { User } from './identity/user.entity';
 import { PacksModule } from './packs/packs.module';
+import { RealtimeModule } from './realtime/realtime.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { LocalTokenVerifier } from './tokens/local-token-verifier';
 import { SigningKey } from './tokens/signing-key.entity';
@@ -18,8 +19,8 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
 /**
  * Gateway: public REST API, host accounts, guest and service tokens, JWKS,
  * forwarding to the internal services (packs to Questions, rooms to Game,
- * leaderboards to Scoring), and since milestone 4 the producer of answers.submitted
- * (Socket.IO hub in milestone 5).
+ * leaderboards to Scoring), since milestone 4 the producer of answers.submitted, and since
+ * milestone 5 the Socket.IO hub (Redis adapter) and the consumer of the RabbitMQ results-card jobs.
  *
  * Connection settings come from environment variables (set in docker-compose.yml);
  * the defaults point at the Compose infrastructure published on localhost for `pnpm dev`.
@@ -40,6 +41,7 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
     PacksModule,
     RoomsModule,
     GamesModule,
+    RealtimeModule,
     HealthModule.register({
       service: ServiceName.Gateway,
       checks: [

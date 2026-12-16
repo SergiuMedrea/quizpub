@@ -2,10 +2,12 @@
   "name": "@quizpub/nest-common",
   "version": "0.1.0",
   "private": true,
-  "description": "Shared NestJS building blocks for QuizPub services: bootstrap, health checks, JWT auth guards, Kafka helpers",
+  "description": "Shared NestJS building blocks for QuizPub services: bootstrap, health checks, JWT auth guards, Kafka and RabbitMQ helpers",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
@@ -15,7 +17,8 @@
   "dependencies": {
     "@quizpub/contracts": "workspace:*",
     "jose": "^6.3.1",
-    "kafkajs": "^2.2.4"
+    "kafkajs": "^2.2.4",
+    "amqplib": "^2.4.4"
   },
   "peerDependencies": {
     "@nestjs/common": "^12.0.0",

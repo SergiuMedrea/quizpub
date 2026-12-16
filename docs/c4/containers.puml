@@ -1,50 +1,51 @@
 @startuml containers
-' C4 level 2: containers. Items marked (planned) arrive in later milestones.
+' C4 level 2: containers (milestone 5).
 !include <C4/C4_Container>
 
 title QuizPub - Containers (C4 level 2)
 
 Person(host, "Host")
 Person(player, "Player")
-Person(admin, "Quiz admin")
-System_Ext(opentdb, "Open Trivia DB")
 
 System_Boundary(quizpub, "QuizPub") {
-  Container(shell, "Shell + remotes", "React, Vite, Module Federation", "Shell app loading player, host and admin micro frontends (planned, milestone 6)")
-  Container(nginx, "nginx", "Reverse proxy", "Load-balances /api and /socket.io across gateway replicas (planned, milestone 5)")
-  Container(gateway, "Gateway", "NestJS", "Public REST API, JWT issuing and JWKS, Socket.IO hub")
+  Container(shell, "Shell micro frontend", "React, Vite, Module Federation", "Page frame; loads the host and player micro frontends at runtime")
+  Container(mfehost, "Host micro frontend", "React, Module Federation remote", "Login, create a room, run the game, live leaderboard")
+  Container(mfeplayer, "Player micro frontend", "React, Module Federation remote", "Join with a code, answer, live leaderboard")
+  Container(nginx, "nginx", "Load balancer, reverse proxy", "Only public port; round-robin of /api and /socket.io over 2 gateways; serves the micro frontends")
+  Container(gateway, "Gateway x2", "NestJS, Socket.IO", "Public REST API, JWT issuing and JWKS, Socket.IO hub, results-card worker")
   Container(game, "Game service", "NestJS", "Rooms, players, question timeline, timers, matchmaker")
   Container(questions, "Questions service", "NestJS", "Question packs CRUD, random selection")
   Container(scoring, "Scoring service", "NestJS", "Scores answers, leaderboards, final results")
-  Container(card, "Results card function", "OpenFaaS, Node", "Renders a PNG results card (planned, milestone 8)")
+  Container(card, "results-card function", "FaaS: AWS Lambda handler, Node.js", "Renders the SVG results card of a finished game")
 
   ContainerDb(pg, "PostgreSQL", "One database per service", "gateway, game, questions, scoring")
   ContainerDb(redis, "Redis", "Cache, pub/sub", "Socket.IO adapter, room state, leaderboards")
   ContainerQueue(kafka, "Kafka", "KRaft", "game.events, answers.submitted, leaderboard.updated, game.results")
-  ContainerQueue(rabbit, "RabbitMQ", "AMQP", "matchmaking.requests, matchmaking.results")
+  ContainerQueue(rabbit, "RabbitMQ", "AMQP", "results-card.render work queue + dead-letter queue")
 }
 
-Rel(host, shell, "Uses", "HTTPS")
-Rel(player, shell, "Uses", "HTTPS")
-Rel(admin, shell, "Uses", "HTTPS")
-Rel(shell, nginx, "REST + Socket.IO", "HTTPS, WSS")
-Rel(nginx, gateway, "Forwards", "HTTP, WS")
+Rel(host, nginx, "Opens the web app", "HTTP")
+Rel(player, nginx, "Opens the web app", "HTTP")
+Rel(nginx, shell, "/", "HTTP")
+Rel(nginx, mfehost, "/mfe/host/", "HTTP")
+Rel(nginx, mfeplayer, "/mfe/player/", "HTTP")
+Rel(shell, mfehost, "Loads remoteEntry.js at runtime")
+Rel(shell, mfeplayer, "Loads remoteEntry.js at runtime")
+Rel(nginx, gateway, "REST + Socket.IO (browser calls through nginx)", "HTTP, WebSocket")
 
 Rel(gateway, game, "Room commands", "REST/JSON")
 Rel(gateway, questions, "Packs", "REST/JSON")
 Rel(gateway, scoring, "Leaderboards, results", "REST/JSON")
-Rel(gateway, card, "Results card", "HTTP")
+Rel(gateway, card, "Invokes", "Lambda invoke API, HTTP")
 Rel(game, questions, "Picks questions", "REST/JSON")
 Rel(scoring, questions, "Reads correct answers", "REST/JSON, service token")
-Rel(card, scoring, "Reads result", "REST/JSON")
-Rel(questions, opentdb, "Imports", "HTTPS")
 
 Rel(gateway, kafka, "answers.submitted / consumes leaderboard.updated, game.events")
 Rel(game, kafka, "game.events (through an outbox table)")
 Rel(scoring, kafka, "Consumes answers, game.events / produces leaderboard.updated, game.results")
-Rel(gateway, rabbit, "Publishes matchmaking requests, consumes results")
-Rel(game, rabbit, "Matchmaker (competing consumers)")
-Rel(gateway, redis, "Socket.IO adapter")
+Rel(scoring, rabbit, "Publishes a results-card job per finished game")
+Rel(gateway, rabbit, "Consumes jobs (competing consumers)")
+Rel(gateway, redis, "Socket.IO adapter (pub/sub), results cards")
 Rel(game, redis, "Room state, timer locks")
 Rel(scoring, redis, "Leaderboard sorted sets")
 Rel(gateway, pg, "users")

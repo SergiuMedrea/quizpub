@@ -12,12 +12,19 @@ export type KafkaTopic = (typeof KafkaTopic)[keyof typeof KafkaTopic];
 
 export const KAFKA_TOPIC_PARTITIONS = 3;
 
-/** RabbitMQ exchanges and queues used for quick match. */
+/**
+ * RabbitMQ (work queue). Scoring sends one job per finished game; the gateways compete for
+ * the jobs (each job is handled by exactly one gateway instance), render the results card
+ * with the FaaS function and push it to the room. A job that fails is dead-lettered.
+ */
 export const Rabbit = {
-  MatchmakingExchange: 'matchmaking',
-  MatchmakingRequestsQueue: 'matchmaking.requests',
-  MatchmakingResultsExchange: 'matchmaking.results',
-  MatchmakingDeadLetterQueue: 'matchmaking.dlq',
+  /** Direct exchange for background jobs. */
+  JobsExchange: 'quizpub.jobs',
+  /** Routing key and queue name of the "render the results card" job. */
+  ResultsCardQueue: 'results-card.render',
+  /** Dead-letter exchange and queue: jobs that failed are parked here for inspection. */
+  DeadLetterExchange: 'quizpub.dlx',
+  ResultsCardDeadLetterQueue: 'results-card.render.dlq',
 } as const;
 
 /**

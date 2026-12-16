@@ -1,0 +1,21 @@
+/* Shared look for the whole page; the remotes use these plain class names. */
+body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; background: #0b1020; color: #e8ecf6; }
+.page { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; border-bottom: 1px solid #26304d; }
+header strong { font-size: 22px; }
+nav a { color: #9aa4bf; margin-left: 16px; text-decoration: none; }
+nav a.active { color: #fff; border-bottom: 2px solid #f5c518; }
+section { background: #141b30; border-radius: 10px; padding: 16px; margin-top: 16px; }
+input, select, button { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid #3b4a6b; background: #0b1020; color: inherit; margin: 4px 4px 4px 0; }
+button { background: #2f6fed; border-color: #2f6fed; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.option { display: block; width: 100%; text-align: left; margin: 8px 0; padding: 14px; background: #1c2540; border-color: #3b4a6b; }
+button.option.chosen { border-color: #f5c518; }
+.code { font-size: 40px; letter-spacing: 6px; color: #f5c518; font-weight: bold; }
+.muted { color: #9aa4bf; font-size: 13px; }
+.error { color: #ff7a7a; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 6px 4px; border-bottom: 1px solid #26304d; }
+td.num { text-align: right; }
+img.card { max-width: 100%; margin-top: 12px; }
+td:first-child { width: 32px; }

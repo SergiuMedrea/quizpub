@@ -1,8 +1,10 @@
-# QuizPub development stack (milestone 4: auth, questions, rooms and game flow,
-# answers and scoring through Kafka, infrastructure).
+# QuizPub development stack (milestone 5: auth, questions, rooms and game flow, answers and
+# scoring through Kafka, live notifications over Socket.IO on two load-balanced gateways,
+# RabbitMQ results-card jobs, a FaaS function, micro frontends, infrastructure).
 #
 #   docker compose -f deploy/compose/docker-compose.yml up -d --build
 #   docker compose -f deploy/compose/docker-compose.yml ps
+#   open http://localhost:15080
 #
 # Optional overrides: copy deploy/compose/.env.example to deploy/compose/.env.
 # Kafka UI is in the "tools" profile: add `--profile tools` to start it.
@@ -10,8 +12,8 @@
 # Infrastructure ports are published on 127.0.0.1 only, so `pnpm dev` can run the
 # services on the host against this stack. Host ports are configurable in .env;
 # the defaults (15432, 16379, 19094, 15673) avoid local installs of Postgres/Redis
-# and the port ranges Windows/Hyper-V often reserves. Backend services other than the
-# gateway are not published (nginx takes over the public side in milestone 5).
+# and the port ranges Windows/Hyper-V often reserves. The only public port is nginx (lb,
+# 15080); the gateways and the other services are reachable only inside the network.
 
 name: quizpub
 
@@ -35,32 +37,65 @@ x-service-defaults: &service-defaults
     kafka-init:
       condition: service_completed_successfully
 
+x-gateway-env: &gateway-env
+  <<: *service-env
+  PORT: 3000
+  DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/gateway
+  GAME_SERVICE_URL: http://game:3001
+  QUESTIONS_SERVICE_URL: http://questions:3002
+  SCORING_SERVICE_URL: http://scoring:3003
+  # clientId:secret pairs allowed to ask POST /api/v1/auth/service-token for a service token.
+  SERVICE_CLIENTS: ${SERVICE_CLIENTS:-game:dev-game-secret,scoring:dev-scoring-secret}
+  # The FaaS function that renders results cards (AWS Lambda invoke API of the function container).
+  RESULTS_CARD_FUNCTION_URL: http://results-card:8080/2015-03-31/functions/function/invocations
+
+x-gateway: &gateway
+  <<: *service-defaults
+  build:
+    context: ../..
+    dockerfile: services/gateway/Dockerfile
+  image: quizpub/gateway:dev
+  networks:
+    default:
+      aliases: [gateway]
+  # Not published: the browser reaches the gateways only through nginx (lb).
+  depends_on: &gateway-deps
+    <<: *infra-ready
+    game:
+      condition: service_healthy
+    questions:
+      condition: service_healthy
+    scoring:
+      condition: service_healthy
+    results-card:
+      condition: service_started
+
+x-frontend: &frontend
+  restart: unless-stopped
+  build: &frontend-build
+    context: ../..
+    dockerfile: frontends/Dockerfile
+
 services:
   # ---------------------------------------------------------------- services
-  gateway:
-    <<: *service-defaults
-    build:
-      context: ../..
-      dockerfile: services/gateway/Dockerfile
-    image: quizpub/gateway:dev
+  # Two gateway instances behind the nginx load balancer (service "lb"). Both answer to the
+  # DNS name "gateway" inside the network too, for the services that fetch the JWKS.
+  gateway-1:
+    <<: *gateway
     environment:
-      <<: *service-env
-      PORT: 3000
-      DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/gateway
-      GAME_SERVICE_URL: http://game:3001
-      QUESTIONS_SERVICE_URL: http://questions:3002
-      SCORING_SERVICE_URL: http://scoring:3003
-      # clientId:secret pairs allowed to ask POST /api/v1/auth/service-token for a service token.
-      SERVICE_CLIENTS: ${SERVICE_CLIENTS:-game:dev-game-secret,scoring:dev-scoring-secret}
-    ports:
-      - "${GATEWAY_PORT:-3000}:3000"
+      <<: *gateway-env
+      INSTANCE_NAME: gateway-1
+
+  # Starts once gateway-1 is healthy: gateway-1 creates the tables and the signing key on an
+  # empty database, gateway-2 then loads the same key, so both sign and verify alike.
+  gateway-2:
+    <<: *gateway
+    environment:
+      <<: *gateway-env
+      INSTANCE_NAME: gateway-2
     depends_on:
-      <<: *infra-ready
-      game:
-        condition: service_healthy
-      questions:
-        condition: service_healthy
-      scoring:
+      <<: *gateway-deps
+      gateway-1:
         condition: service_healthy
 
   game:
@@ -108,6 +143,64 @@ services:
       GATEWAY_URL: http://gateway:3000
       SERVICE_CLIENT_ID: scoring
       SERVICE_CLIENT_SECRET: ${SCORING_CLIENT_SECRET:-dev-scoring-secret}
+
+  # ------------------------------------------------ FaaS function (milestone 5)
+  # AWS Lambda-style function in the official Lambda base image (Runtime Interface Emulator).
+  # Published on 127.0.0.1 only so you can invoke it by hand (see README).
+  results-card:
+    build:
+      context: ../../functions/results-card
+    image: quizpub/results-card:dev
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RESULTS_CARD_PORT:-15090}:8080"
+
+  # --------------------------------------------- micro frontends (milestone 5)
+  mfe-shell:
+    <<: *frontend
+    build:
+      <<: *frontend-build
+      args: { APP: shell }
+    image: quizpub/mfe-shell:dev
+
+  mfe-host:
+    <<: *frontend
+    build:
+      <<: *frontend-build
+      args: { APP: host }
+    image: quizpub/mfe-host:dev
+
+  mfe-player:
+    <<: *frontend
+    build:
+      <<: *frontend-build
+      args: { APP: player }
+    image: quizpub/mfe-player:dev
+
+  # ------------------------------------- load balancer, the only public entry point
+  lb:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    volumes:
+      - ../nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${HTTP_PORT:-15080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      gateway-1:
+        condition: service_healthy
+      gateway-2:
+        condition: service_healthy
+      mfe-shell:
+        condition: service_started
+      mfe-host:
+        condition: service_started
+      mfe-player:
+        condition: service_started
 
   # ---------------------------------------------------------- infrastructure
   postgres:
