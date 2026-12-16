@@ -6,6 +6,7 @@ import { IdentityModule } from './identity/identity.module';
 import { RefreshToken } from './identity/refresh-token.entity';
 import { User } from './identity/user.entity';
 import { PacksModule } from './packs/packs.module';
+import { RoomsModule } from './rooms/rooms.module';
 import { LocalTokenVerifier } from './tokens/local-token-verifier';
 import { SigningKey } from './tokens/signing-key.entity';
 import { TokensModule } from './tokens/tokens.module';
@@ -15,7 +16,8 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
 
 /**
  * Gateway: public REST API, host accounts, guest and service tokens, JWKS,
- * forwarding to the internal services (Socket.IO hub in milestone 5).
+ * forwarding to the internal services (packs to Questions, rooms to Game;
+ * Socket.IO hub in milestone 5).
  *
  * Connection settings come from environment variables (set in docker-compose.yml);
  * the defaults point at the Compose infrastructure published on localhost for `pnpm dev`.
@@ -34,6 +36,7 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
     AuthModule.forVerifier({ imports: [TokensModule], useExisting: LocalTokenVerifier }),
     IdentityModule,
     PacksModule,
+    RoomsModule,
     HealthModule.register({
       service: ServiceName.Gateway,
       checks: [

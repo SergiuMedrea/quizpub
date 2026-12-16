@@ -36,7 +36,7 @@ export interface AccessTokenClaims {
   email?: string;
   /** Hosts and players: what to show on screen. */
   name?: string;
-  /** Players only: the room the guest token is scoped to (set when joining a room, milestone 3). */
+  /** Players only: the room the guest token is scoped to (set by POST /rooms/{code}/join). */
   roomId?: string;
 }
 

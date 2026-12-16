@@ -88,8 +88,8 @@ export class IdentityService {
   // --------------------------------------------------------- guests, services
 
   /**
-   * A player token without an account. In milestone 3 joining a room
-   * (POST /rooms/{code}/join) returns this kind of token with `roomId` set.
+   * A player token without an account and without a room. Joining a room
+   * (POST /rooms/{code}/join, see rooms.service.ts) returns the same kind of token with `roomId` set.
    */
   async guest(dto: GuestDto): Promise<AccessTokenResponse> {
     const accessToken = await this.tokens.sign(

@@ -13,14 +13,14 @@ frontends (Module Federation) and an OpenFaaS function.
 packages/contracts       Shared constants, DTOs and event schemas (no framework code)
 packages/nest-common     Shared NestJS code: service bootstrap, /health module, JWT auth guards
 services/gateway         Public REST API (port 3000): accounts, tokens, JWKS, forwards to services
-services/game            Rooms and game flow (port 3001)
+services/game            Rooms, players, question timers and game flow (port 3001)
 services/questions       Question packs and questions (port 3002)
 services/scoring         Scoring and leaderboards (port 3003)
 deploy/compose           docker-compose.yml and .env.example
 deploy/postgres          Creates one database per service on first start
 deploy/kafka             Creates the Kafka topics (one-shot init job)
 docs/c4                  C4 diagrams as PlantUML (context, containers)
-scripts                  smoke-m2.mjs: end-to-end check of milestone 2
+scripts                  smoke-m2.mjs, smoke-m3.mjs: end-to-end checks of milestones 2 and 3
 ```
 
 Planned folders: `functions/results-card`, `frontends/{shell,player,host,admin}`, `deploy/k8s`,
@@ -136,6 +136,34 @@ inside its container):
 
 ```bash
 docker compose -f deploy/compose/docker-compose.yml exec questions wget -q -S -O- http://127.0.0.1:3002/api/v1/packs
+```
+
+## Rooms and game flow (milestone 3)
+
+A host creates a room from a pack, players join with the 6-character room code, and the host moves
+through the questions. Each question closes by itself when its timer runs out. All through the gateway:
+
+| Method and path | Who | What happens |
+| --- | --- | --- |
+| `POST /api/v1/rooms` `{ "packId": "...", "questionCount": 5 }` | host | Creates a room in `LOBBY`, returns it with its `code` |
+| `POST /api/v1/rooms/{code}/join` `{ "nickname": "Ana" }` | public | Adds a player, returns a guest token with the `roomId` claim |
+| `GET /api/v1/rooms/{id}` | host of the room, players of the room | Room state, players and the current question (never the answer) |
+| `POST /api/v1/rooms/{id}/start` | host | `LOBBY` to `QUESTION_OPEN`: picks random questions, opens the first one |
+| `POST /api/v1/rooms/{id}/next` | host | Next question; on an open question it skips; after the last one the game is `FINISHED` |
+| `POST /api/v1/rooms/{id}/end` | host | `FINISHED` right away |
+
+States: `LOBBY -> QUESTION_OPEN -> QUESTION_CLOSED -> QUESTION_OPEN -> ... -> FINISHED`. Players can join
+only in the lobby (409 afterwards), nicknames are unique per room, and a room holds at most 50 players.
+
+Behind the gateway, the Game service owns the `game` database (`rooms`, `players`, `rounds`). When a
+game starts it asks Questions for random questions with its own service token (it gets one from the
+gateway with `SERVICE_CLIENT_ID`/`SERVICE_CLIENT_SECRET`) and copies them into `rounds`, without the
+correct answers. Answers and scoring come in milestone 4.
+
+Play a whole game end to end (takes about 10 seconds):
+
+```bash
+node scripts/smoke-m3.mjs http://localhost:3000
 ```
 
 ## Documentation

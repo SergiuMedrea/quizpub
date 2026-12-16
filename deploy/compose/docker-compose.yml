@@ -1,4 +1,4 @@
-# QuizPub development stack (milestone 2: auth, questions, infrastructure).
+# QuizPub development stack (milestone 3: auth, questions, rooms and game flow, infrastructure).
 #
 #   docker compose -f deploy/compose/docker-compose.yml up -d --build
 #   docker compose -f deploy/compose/docker-compose.yml ps
@@ -72,6 +72,13 @@ services:
       <<: *service-env
       PORT: 3001
       DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/game
+      # Game reads packs and questions from the Questions service.
+      QUESTIONS_SERVICE_URL: http://questions:3002
+      # Game asks the gateway for a service token with this client id and secret;
+      # the pair must be one of the gateway's SERVICE_CLIENTS.
+      GATEWAY_URL: http://gateway:3000
+      SERVICE_CLIENT_ID: game
+      SERVICE_CLIENT_SECRET: ${GAME_CLIENT_SECRET:-dev-game-secret}
 
   questions:
     <<: *service-defaults
