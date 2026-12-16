@@ -1,0 +1,20 @@
+@startuml context
+' C4 level 1: system context. Render with PlantUML (VS Code "PlantUML" extension or plantuml.jar).
+!include <C4/C4_Context>
+
+title QuizPub - System context (C4 level 1)
+
+Person(host, "Host", "Runs a quiz night on a big screen")
+Person(player, "Player", "Joins from a phone with a room code or quick match")
+Person(admin, "Quiz admin", "Maintains question packs")
+
+System(quizpub, "QuizPub", "Live multiplayer trivia pub quiz: rooms, timed questions, live leaderboard, shareable results card")
+System_Ext(opentdb, "Open Trivia DB", "Public trivia question API")
+
+Rel(host, quizpub, "Creates rooms, controls the game", "HTTPS, WebSocket")
+Rel(player, quizpub, "Joins, answers questions, sees the leaderboard", "HTTPS, WebSocket")
+Rel(admin, quizpub, "Edits question packs", "HTTPS")
+Rel(quizpub, opentdb, "Imports questions", "HTTPS/JSON")
+
+SHOW_LEGEND()
+@enduml

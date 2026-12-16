@@ -1,0 +1,29 @@
+{
+  "name": "@quizpub/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public REST API, auth, Socket.IO hub; the only service the browser talks to",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.1",
+    "@nestjs/core": "^12.7.1",
+    "@nestjs/platform-express": "^12.7.1",
+    "@nestjs/terminus": "^12.2.1",
+    "@quizpub/contracts": "workspace:*",
+    "@quizpub/nest-common": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3"
+  }
+}

@@ -1,0 +1,209 @@
+# QuizPub development stack (milestone 1: services skeleton + infrastructure).
+#
+#   docker compose -f deploy/compose/docker-compose.yml up -d --build
+#   docker compose -f deploy/compose/docker-compose.yml ps
+#
+# Optional overrides: copy deploy/compose/.env.example to deploy/compose/.env.
+# Kafka UI is in the "tools" profile: add `--profile tools` to start it.
+#
+# Infrastructure ports are published on 127.0.0.1 only, so `pnpm dev` can run the
+# services on the host against this stack. Host ports are configurable in .env;
+# the defaults (15432, 16379, 19094, 15673) avoid local installs of Postgres/Redis
+# and the port ranges Windows/Hyper-V often reserves. Backend services other than the
+# gateway are not published (nginx takes over the public side in milestone 5).
+
+name: quizpub
+
+x-service-env: &service-env
+  NODE_ENV: production
+  REDIS_URL: redis://redis:6379
+  KAFKA_BROKERS: kafka:9092
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-quizpub}:${RABBITMQ_PASSWORD:-quizpub}@rabbitmq:5672
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  depends_on: &infra-ready
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+    kafka-init:
+      condition: service_completed_successfully
+
+services:
+  # ---------------------------------------------------------------- services
+  gateway:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/gateway/Dockerfile
+    image: quizpub/gateway:dev
+    environment:
+      <<: *service-env
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/gateway
+      GAME_SERVICE_URL: http://game:3001
+      QUESTIONS_SERVICE_URL: http://questions:3002
+      SCORING_SERVICE_URL: http://scoring:3003
+    ports:
+      - "${GATEWAY_PORT:-3000}:3000"
+    depends_on:
+      <<: *infra-ready
+      game:
+        condition: service_healthy
+      questions:
+        condition: service_healthy
+      scoring:
+        condition: service_healthy
+
+  game:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/game/Dockerfile
+    image: quizpub/game:dev
+    environment:
+      <<: *service-env
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/game
+
+  questions:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/questions/Dockerfile
+    image: quizpub/questions:dev
+    environment:
+      <<: *service-env
+      PORT: 3002
+      DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/questions
+
+  scoring:
+    <<: *service-defaults
+    build:
+      context: ../..
+      dockerfile: services/scoring/Dockerfile
+    image: quizpub/scoring:dev
+    environment:
+      <<: *service-env
+      PORT: 3003
+      DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/scoring
+
+  # ---------------------------------------------------------- infrastructure
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quizpub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quizpub}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ../postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d scoring"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.1.1
+    restart: unless-stopped
+    environment:
+      # Single broker in KRaft mode (no ZooKeeper).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # PLAINTEXT for containers, EXTERNAL for clients on the host (localhost:KAFKA_HOST_PORT).
+      # The advertised port must equal the published host port.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-19094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 3
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    ports:
+      - "127.0.0.1:${KAFKA_HOST_PORT:-19094}:9094"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 15s
+
+  # One-shot job that creates the topics, then exits with code 0.
+  kafka-init:
+    image: apache/kafka:4.1.1
+    restart: "no"
+    entrypoint: ["/bin/sh", "/scripts/create-topics.sh"]
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIC_PARTITIONS: 3
+    volumes:
+      - ../kafka/create-topics.sh:/scripts/create-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-quizpub}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-quizpub}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:${RABBITMQ_HOST_PORT:-15673}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  kafka-ui:
+    image: kafbat/kafka-ui:latest
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: quizpub
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      - "127.0.0.1:${KAFKA_UI_PORT:-18081}:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:
+  kafka-data:
+  rabbitmq-data:

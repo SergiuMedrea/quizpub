@@ -1,0 +1,24 @@
+{
+  "name": "quizpub",
+  "private": true,
+  "description": "QuizPub, a live multiplayer trivia pub quiz (UBB SOA master course project)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r --workspace-concurrency=1 build",
+    "build:packages": "pnpm --filter \"./packages/**\" build",
+    "dev": "pnpm build:packages && pnpm --parallel --filter \"./services/**\" dev",
+    "typecheck": "pnpm -r typecheck",
+    "clean": "pnpm -r clean",
+    "compose:up": "docker compose -f deploy/compose/docker-compose.yml up -d --build",
+    "compose:down": "docker compose -f deploy/compose/docker-compose.yml down",
+    "compose:ps": "docker compose -f deploy/compose/docker-compose.yml ps",
+    "compose:logs": "docker compose -f deploy/compose/docker-compose.yml logs -f"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3"
+  }
+}

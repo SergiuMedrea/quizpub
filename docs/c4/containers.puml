@@ -1,0 +1,55 @@
+@startuml containers
+' C4 level 2: containers. Items marked (planned) arrive in later milestones.
+!include <C4/C4_Container>
+
+title QuizPub - Containers (C4 level 2)
+
+Person(host, "Host")
+Person(player, "Player")
+Person(admin, "Quiz admin")
+System_Ext(opentdb, "Open Trivia DB")
+
+System_Boundary(quizpub, "QuizPub") {
+  Container(shell, "Shell + remotes", "React, Vite, Module Federation", "Shell app loading player, host and admin micro frontends (planned, milestone 6)")
+  Container(nginx, "nginx", "Reverse proxy", "Load-balances /api and /socket.io across gateway replicas (planned, milestone 5)")
+  Container(gateway, "Gateway", "NestJS", "Public REST API, JWT issuing and JWKS, Socket.IO hub")
+  Container(game, "Game service", "NestJS", "Rooms, players, question timeline, timers, matchmaker")
+  Container(questions, "Questions service", "NestJS", "Question packs CRUD, random selection")
+  Container(scoring, "Scoring service", "NestJS", "Scores answers, leaderboards, final results")
+  Container(card, "Results card function", "OpenFaaS, Node", "Renders a PNG results card (planned, milestone 8)")
+
+  ContainerDb(pg, "PostgreSQL", "One database per service", "gateway, game, questions, scoring")
+  ContainerDb(redis, "Redis", "Cache, pub/sub", "Socket.IO adapter, room state, leaderboards")
+  ContainerQueue(kafka, "Kafka", "KRaft", "game.events, answers.submitted, leaderboard.updated, game.results")
+  ContainerQueue(rabbit, "RabbitMQ", "AMQP", "matchmaking.requests, matchmaking.results")
+}
+
+Rel(host, shell, "Uses", "HTTPS")
+Rel(player, shell, "Uses", "HTTPS")
+Rel(admin, shell, "Uses", "HTTPS")
+Rel(shell, nginx, "REST + Socket.IO", "HTTPS, WSS")
+Rel(nginx, gateway, "Forwards", "HTTP, WS")
+
+Rel(gateway, game, "Room commands", "REST/JSON")
+Rel(gateway, questions, "Packs", "REST/JSON")
+Rel(gateway, scoring, "Leaderboards, results", "REST/JSON")
+Rel(gateway, card, "Results card", "HTTP")
+Rel(game, questions, "Picks questions", "REST/JSON")
+Rel(card, scoring, "Reads result", "REST/JSON")
+Rel(questions, opentdb, "Imports", "HTTPS")
+
+Rel(gateway, kafka, "answers.submitted / consumes leaderboard.updated, game.events")
+Rel(game, kafka, "game.events")
+Rel(scoring, kafka, "Consumes answers, game.events / produces leaderboard.updated, game.results")
+Rel(gateway, rabbit, "Publishes matchmaking requests, consumes results")
+Rel(game, rabbit, "Matchmaker (competing consumers)")
+Rel(gateway, redis, "Socket.IO adapter")
+Rel(game, redis, "Room state, timer locks")
+Rel(scoring, redis, "Leaderboard sorted sets")
+Rel(gateway, pg, "users")
+Rel(game, pg, "rooms, players")
+Rel(questions, pg, "packs, questions")
+Rel(scoring, pg, "scores")
+
+SHOW_LEGEND()
+@enduml
