@@ -9,6 +9,7 @@ import { PacksModule } from './packs/packs.module';
 import { LocalTokenVerifier } from './tokens/local-token-verifier';
 import { SigningKey } from './tokens/signing-key.entity';
 import { TokensModule } from './tokens/tokens.module';
+import { ThrottlerModule } from '@nestjs/throttler';
 
 const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:15432/gateway');
 
@@ -45,6 +46,10 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
         { name: 'scoring-service', kind: 'http', url: `${env('SCORING_SERVICE_URL', 'http://localhost:3003')}/health/live` },
       ],
     }),
+    ThrottlerModule.forRoot([{
+      ttl: 60_000,
+      limit: 5,
+    }])
   ],
 })
 export class AppModule {}

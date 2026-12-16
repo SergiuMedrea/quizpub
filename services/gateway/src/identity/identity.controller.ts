@@ -1,7 +1,8 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { Public } from '@quizpub/nest-common';
 import { GuestDto, LoginDto, RefreshDto, RegisterDto, ServiceTokenDto } from './dto/auth.dto';
 import { IdentityService } from './identity.service';
+import { ThrottlerGuard } from '@nestjs/throttler';
 
 /**
  * /api/v1/auth: where tokens come from, so these routes are public.
@@ -21,6 +22,7 @@ export class IdentityController {
   /** Host login: a 15-minute access token and a refresh token. */
   @Post('login')
   @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
   login(@Body() dto: LoginDto) {
     return this.identity.login(dto);
   }

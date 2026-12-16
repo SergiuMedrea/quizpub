@@ -135,7 +135,7 @@ Check that an internal service refuses a call without a token (it is not publish
 inside its container):
 
 ```bash
-docker compose -f deploy/compose/docker-compose.yml exec questions wget -q -S -O- http://localhost:3002/api/v1/packs
+docker compose -f deploy/compose/docker-compose.yml exec questions wget -q -S -O- http://127.0.0.1:3002/api/v1/packs
 ```
 
 ## Documentation
