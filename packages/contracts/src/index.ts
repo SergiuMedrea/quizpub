@@ -5,3 +5,5 @@ export * from './messaging';
 export * from './auth';
 export * from './questions';
 export * from './rooms';
+export * from './events';
+export * from './scoring';

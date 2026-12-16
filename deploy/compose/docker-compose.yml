@@ -1,4 +1,5 @@
-# QuizPub development stack (milestone 3: auth, questions, rooms and game flow, infrastructure).
+# QuizPub development stack (milestone 4: auth, questions, rooms and game flow,
+# answers and scoring through Kafka, infrastructure).
 #
 #   docker compose -f deploy/compose/docker-compose.yml up -d --build
 #   docker compose -f deploy/compose/docker-compose.yml ps
@@ -101,6 +102,12 @@ services:
       <<: *service-env
       PORT: 3003
       DATABASE_URL: postgres://${POSTGRES_USER:-quizpub}:${POSTGRES_PASSWORD:-quizpub}@postgres:5432/scoring
+      # Scoring reads correct answers from Questions (GET /questions/{id}/answer, service role)
+      # with a service token it gets from the gateway as client "scoring".
+      QUESTIONS_SERVICE_URL: http://questions:3002
+      GATEWAY_URL: http://gateway:3000
+      SERVICE_CLIENT_ID: scoring
+      SERVICE_CLIENT_SECRET: ${SCORING_CLIENT_SECRET:-dev-scoring-secret}
 
   # ---------------------------------------------------------- infrastructure
   postgres:

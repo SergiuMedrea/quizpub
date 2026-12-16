@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ServiceName } from '@quizpub/contracts';
 import { AuthModule, env, HealthModule, tcpCheckFromUrl, tcpChecksFromBrokers } from '@quizpub/nest-common';
+import { GamesModule } from './games/games.module';
 import { IdentityModule } from './identity/identity.module';
 import { RefreshToken } from './identity/refresh-token.entity';
 import { User } from './identity/user.entity';
@@ -16,8 +17,9 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
 
 /**
  * Gateway: public REST API, host accounts, guest and service tokens, JWKS,
- * forwarding to the internal services (packs to Questions, rooms to Game;
- * Socket.IO hub in milestone 5).
+ * forwarding to the internal services (packs to Questions, rooms to Game,
+ * leaderboards to Scoring), and since milestone 4 the producer of answers.submitted
+ * (Socket.IO hub in milestone 5).
  *
  * Connection settings come from environment variables (set in docker-compose.yml);
  * the defaults point at the Compose infrastructure published on localhost for `pnpm dev`.
@@ -37,6 +39,7 @@ const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:1
     IdentityModule,
     PacksModule,
     RoomsModule,
+    GamesModule,
     HealthModule.register({
       service: ServiceName.Gateway,
       checks: [

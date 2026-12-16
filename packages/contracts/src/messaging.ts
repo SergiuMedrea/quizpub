@@ -21,8 +21,8 @@ export const Rabbit = {
 } as const;
 
 /**
- * Envelope shared by every event. `version` lets consumers handle schema
- * changes; payload types are added per event in later milestones.
+ * Envelope shared by every Kafka event. `version` lets consumers handle schema
+ * changes. The payload types are in events.ts.
  */
 export interface EventEnvelope<TType extends string = string, TPayload = unknown> {
   type: TType;

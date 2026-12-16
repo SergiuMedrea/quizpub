@@ -20,7 +20,7 @@ deploy/compose           docker-compose.yml and .env.example
 deploy/postgres          Creates one database per service on first start
 deploy/kafka             Creates the Kafka topics (one-shot init job)
 docs/c4                  C4 diagrams as PlantUML (context, containers)
-scripts                  smoke-m2.mjs, smoke-m3.mjs: end-to-end checks of milestones 2 and 3
+scripts                  smoke-m2.mjs, smoke-m3.mjs, smoke-m4.mjs: end-to-end checks of milestones 2 to 4
 ```
 
 Planned folders: `functions/results-card`, `frontends/{shell,player,host,admin}`, `deploy/k8s`,
@@ -158,12 +158,62 @@ only in the lobby (409 afterwards), nicknames are unique per room, and a room ho
 Behind the gateway, the Game service owns the `game` database (`rooms`, `players`, `rounds`). When a
 game starts it asks Questions for random questions with its own service token (it gets one from the
 gateway with `SERVICE_CLIENT_ID`/`SERVICE_CLIENT_SECRET`) and copies them into `rounds`, without the
-correct answers. Answers and scoring come in milestone 4.
+correct answers. Answers and scoring arrive in milestone 4 (next section).
 
 Play a whole game end to end (takes about 10 seconds):
 
 ```bash
 node scripts/smoke-m3.mjs http://localhost:3000
+```
+
+## Answers and scoring through Kafka (milestone 4)
+
+Players answer over REST; the answer travels through Kafka to the Scoring service, which computes
+the points and keeps a leaderboard per game. A game's id is its room's id.
+
+| Method and path | Who | What happens |
+| --- | --- | --- |
+| `POST /api/v1/games/{id}/answers` `{ "questionId": "...", "choice": 0 }` | player of the game | 202 Accepted: the gateway stamps the time and writes the answer to `answers.submitted` |
+| `GET /api/v1/games/{id}/leaderboard` | host of the game, players of the game | Ranked scores from the Redis sorted set |
+| `GET /api/v1/games/{id}/players/{playerId}/result` | host, or the player themselves | Points per question, with the correct option once the question is closed |
+| `POST /api/v1/games/{id}/replay` | host of the game | Scoring re-reads the game from Kafka and checks that it gives the same leaderboard |
+
+How the events flow (Kafka key = gameId, so the events of one game stay in order in one partition):
+
+- **Game** writes `RoomCreated`, `PlayerJoined`, `QuestionOpened`, `QuestionClosed` and `GameFinished` to
+  `game.events`. It saves each event in an `outbox` table in the same transaction as the state change,
+  and a relay publishes the table to Kafka (transactional outbox), so no event is lost or invented.
+- **Gateway** writes `AnswerSubmitted` to `answers.submitted`. It never sees the correct answer.
+- **Scoring** (consumer group `scoring`) stores the facts in its own `scoring` database, idempotently
+  (the first answer per game, player and question wins), asks Questions for the correct option with a
+  service token (`GET /questions/{id}/answer`) and caches it, then recomputes the game's scores with a
+  pure function. When they change it updates the Redis sorted set `quizpub:leaderboard:{gameId}` and
+  publishes `leaderboard.updated` (and `game.results` once the game is over).
+
+Points: a correct answer before the deadline gets 500 to 1000 points (faster is more), plus 100 for
+each earlier correct answer in an unbroken run (at most +300). Wrong, late or missing answers get 0 and
+reset the run. A question is scored only when it closes, so the leaderboard never gives the answer away.
+
+Play a game with answers and check the scores and the replay (takes about 15 seconds):
+
+```bash
+node scripts/smoke-m4.mjs http://localhost:3000
+```
+
+Watch the events go by:
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic leaderboard.updated --from-beginning --property print.key=true
+```
+
+Full replay (rebuild every score from Kafka): stop `scoring`, empty its tables, move its consumer group
+back to the beginning, start it again.
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml stop scoring
+docker compose -f deploy/compose/docker-compose.yml exec postgres psql -U quizpub -d scoring -c "TRUNCATE games, players, rounds, answers"
+docker compose -f deploy/compose/docker-compose.yml exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group scoring --reset-offsets --to-earliest --all-topics --execute
+docker compose -f deploy/compose/docker-compose.yml start scoring
 ```
 
 ## Documentation
