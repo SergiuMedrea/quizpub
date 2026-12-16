@@ -1,20 +1,42 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ServiceName } from '@quizpub/contracts';
-import { env, HealthModule, tcpCheckFromUrl, tcpChecksFromBrokers } from '@quizpub/nest-common';
+import { AuthModule, env, HealthModule, tcpCheckFromUrl, tcpChecksFromBrokers } from '@quizpub/nest-common';
+import { IdentityModule } from './identity/identity.module';
+import { RefreshToken } from './identity/refresh-token.entity';
+import { User } from './identity/user.entity';
+import { PacksModule } from './packs/packs.module';
+import { LocalTokenVerifier } from './tokens/local-token-verifier';
+import { SigningKey } from './tokens/signing-key.entity';
+import { TokensModule } from './tokens/tokens.module';
+
+const DATABASE_URL = env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:15432/gateway');
 
 /**
- * Gateway: public REST API, login and guest tokens, JWKS, Socket.IO hub.
- * Milestone 1 only wires health checks for everything it will talk to.
+ * Gateway: public REST API, host accounts, guest and service tokens, JWKS,
+ * forwarding to the internal services (Socket.IO hub in milestone 5).
  *
  * Connection settings come from environment variables (set in docker-compose.yml);
  * the defaults point at the Compose infrastructure published on localhost for `pnpm dev`.
  */
 @Module({
   imports: [
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+      url: DATABASE_URL,
+      entities: [User, RefreshToken, SigningKey],
+      // Creates and alters tables from the entities at startup (development only; see the walkthrough).
+      synchronize: env('DB_SYNCHRONIZE', 'true') === 'true',
+    }),
+    TokensModule,
+    // Same guards as every other service, but the gateway checks tokens against its own keys in memory.
+    AuthModule.forVerifier({ imports: [TokensModule], useExisting: LocalTokenVerifier }),
+    IdentityModule,
+    PacksModule,
     HealthModule.register({
       service: ServiceName.Gateway,
       checks: [
-        tcpCheckFromUrl('postgres', env('DATABASE_URL', 'postgres://quizpub:quizpub@localhost:15432/gateway'), 5432),
+        tcpCheckFromUrl('postgres', DATABASE_URL, 5432),
         tcpCheckFromUrl('redis', env('REDIS_URL', 'redis://localhost:16379'), 6379),
         ...tcpChecksFromBrokers('kafka', env('KAFKA_BROKERS', 'localhost:19094')),
         tcpCheckFromUrl('rabbitmq', env('RABBITMQ_URL', 'amqp://quizpub:quizpub@localhost:15673'), 5672),

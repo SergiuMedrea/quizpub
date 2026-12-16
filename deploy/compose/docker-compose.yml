@@ -1,4 +1,4 @@
-# QuizPub development stack (milestone 1: services skeleton + infrastructure).
+# QuizPub development stack (milestone 2: auth, questions, infrastructure).
 #
 #   docker compose -f deploy/compose/docker-compose.yml up -d --build
 #   docker compose -f deploy/compose/docker-compose.yml ps
@@ -19,6 +19,8 @@ x-service-env: &service-env
   REDIS_URL: redis://redis:6379
   KAFKA_BROKERS: kafka:9092
   RABBITMQ_URL: amqp://${RABBITMQ_USER:-quizpub}:${RABBITMQ_PASSWORD:-quizpub}@rabbitmq:5672
+  # Where Game, Questions and Scoring fetch the gateway's public keys to verify JWTs.
+  GATEWAY_JWKS_URL: http://gateway:3000/.well-known/jwks.json
 
 x-service-defaults: &service-defaults
   restart: unless-stopped
@@ -47,6 +49,8 @@ services:
       GAME_SERVICE_URL: http://game:3001
       QUESTIONS_SERVICE_URL: http://questions:3002
       SCORING_SERVICE_URL: http://scoring:3003
+      # clientId:secret pairs allowed to ask POST /api/v1/auth/service-token for a service token.
+      SERVICE_CLIENTS: ${SERVICE_CLIENTS:-game:dev-game-secret,scoring:dev-scoring-secret}
     ports:
       - "${GATEWAY_PORT:-3000}:3000"
     depends_on:

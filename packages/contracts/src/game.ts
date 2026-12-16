@@ -7,7 +7,7 @@ export const GameState = {
 } as const;
 export type GameState = (typeof GameState)[keyof typeof GameState];
 
-/** Roles carried in JWTs (implemented in milestone 2). */
+/** Roles carried in the `role` claim of every JWT (see auth.ts). */
 export const Role = {
   Host: 'host',
   Player: 'player',

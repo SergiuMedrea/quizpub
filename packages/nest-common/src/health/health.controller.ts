@@ -1,10 +1,13 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { HealthCheck, HealthCheckService, HealthIndicatorService } from '@nestjs/terminus';
 import type { ServiceInfo } from '@quizpub/contracts';
+import { Public } from '../auth/decorators';
 import { HEALTH_OPTIONS } from './health.constants';
 import type { HealthModuleOptions } from './health.module';
 import { probeHttp, probeTcp, type DependencyCheck } from './dependency-check';
 
+/** Public: Docker healthchecks and Kubernetes probes have no token. */
+@Public()
 @Controller('health')
 export class HealthController {
   private readonly startedAt = Date.now();

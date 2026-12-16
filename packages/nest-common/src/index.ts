@@ -2,3 +2,4 @@ export * from './bootstrap';
 export * from './env';
 export * from './health/dependency-check';
 export * from './health/health.module';
+export * from './auth';

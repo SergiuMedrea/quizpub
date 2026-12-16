@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ServiceName } from '@quizpub/contracts';
-import { env, HealthModule, tcpCheckFromUrl, tcpChecksFromBrokers } from '@quizpub/nest-common';
+import { AuthModule, env, HealthModule, tcpCheckFromUrl, tcpChecksFromBrokers } from '@quizpub/nest-common';
 
 /**
  * Scoring service: consumes answers from Kafka, checks correctness, time-based points,
@@ -11,6 +11,8 @@ import { env, HealthModule, tcpCheckFromUrl, tcpChecksFromBrokers } from '@quizp
  */
 @Module({
   imports: [
+    // Every route needs a JWT signed by the gateway; the public keys come from its JWKS endpoint.
+    AuthModule.forJwks(env('GATEWAY_JWKS_URL', 'http://localhost:3000/.well-known/jwks.json')),
     HealthModule.register({
       service: ServiceName.Scoring,
       checks: [

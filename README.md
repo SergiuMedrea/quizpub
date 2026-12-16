@@ -11,15 +11,16 @@ frontends (Module Federation) and an OpenFaaS function.
 
 ```
 packages/contracts       Shared constants, DTOs and event schemas (no framework code)
-packages/nest-common     Shared NestJS code: service bootstrap, /health module (auth guards in milestone 2)
-services/gateway         Public REST API (port 3000); later auth, Socket.IO hub
+packages/nest-common     Shared NestJS code: service bootstrap, /health module, JWT auth guards
+services/gateway         Public REST API (port 3000): accounts, tokens, JWKS, forwards to services
 services/game            Rooms and game flow (port 3001)
-services/questions       Question packs (port 3002)
+services/questions       Question packs and questions (port 3002)
 services/scoring         Scoring and leaderboards (port 3003)
 deploy/compose           docker-compose.yml and .env.example
 deploy/postgres          Creates one database per service on first start
 deploy/kafka             Creates the Kafka topics (one-shot init job)
 docs/c4                  C4 diagrams as PlantUML (context, containers)
+scripts                  smoke-m2.mjs: end-to-end check of milestone 2
 ```
 
 Planned folders: `functions/results-card`, `frontends/{shell,player,host,admin}`, `deploy/k8s`,
@@ -46,7 +47,9 @@ curl http://localhost:3000/health
 
 | What | URL / port | Notes |
 | --- | --- | --- |
-| Gateway | http://localhost:3000/health | REST API under `/api/v1` from milestone 2 |
+| Gateway | http://localhost:3000/health | REST API under `/api/v1` |
+| Gateway API docs (Swagger UI) | http://localhost:3000/api/docs | "Authorize" takes a bearer token |
+| Gateway JWKS | http://localhost:3000/.well-known/jwks.json | Public keys that verify every token |
 | RabbitMQ management UI | http://localhost:15672 | user `quizpub`, password `quizpub` |
 | Kafka UI (optional) | http://localhost:18081 | start with `--profile tools` |
 | PostgreSQL | localhost:15432 | databases `gateway`, `game`, `questions`, `scoring` |
@@ -70,7 +73,7 @@ Default credentials are for development only. To change them, copy `deploy/compo
 
 ## Develop a service on the host
 
-Requirements: Node.js 22 or newer and pnpm 10 (`npm install -g pnpm@10`).
+Requirements: Node.js 22.12 or newer and pnpm 10 (`npm install -g pnpm@10`).
 
 ```bash
 pnpm install
@@ -99,7 +102,41 @@ Every service exposes:
   later, by Kubernetes readiness probes.
 - `GET /health/live`: liveness. Answers 200 when the process is up, without checking dependencies.
 
-REST endpoints live under `/api/v1`.
+REST endpoints live under `/api/v1`. Every service also serves Swagger UI at `/api/docs`.
+
+## Authentication
+
+The gateway is the only token issuer. It signs JWTs with an RSA private key (RS256) and publishes
+the public key at `/.well-known/jwks.json`. Game, Questions and Scoring download that key set and
+verify tokens themselves, so no service shares a secret with the gateway.
+
+| Token | How to get it | Role claim | Lifetime |
+| --- | --- | --- | --- |
+| Host access + refresh token | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh` | `host` | 15 min (refresh: 7 days, single use) |
+| Guest token | `POST /api/v1/auth/guest` with a nickname | `player` | 4 h |
+| Service token | `POST /api/v1/auth/service-token` with a client id and secret from `SERVICE_CLIENTS` | `service` | 5 min |
+
+Every route on every service needs `Authorization: Bearer <token>` (401 otherwise), except the ones
+marked `@Public()`: `/health`, `/health/live`, the JWKS, `/api/v1/auth/*` and the Questions
+service's `/api/v1/ping`. `@Roles(...)` then restricts a route to some roles (403 otherwise).
+`GET /api/v1/whoami` on any service returns the claims of the token you sent.
+
+Question packs (`/api/v1/packs`, host only on the gateway) are forwarded to the Questions service
+with the host's own token. Hosts see the built-in "General knowledge" pack (seeded on first start,
+read-only) and their own packs.
+
+Check milestone 2 end to end (Node.js 22.12+ on the host, stack running):
+
+```bash
+node scripts/smoke-m2.mjs http://localhost:3000
+```
+
+Check that an internal service refuses a call without a token (it is not published, so ask from
+inside its container):
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml exec questions wget -q -S -O- http://localhost:3002/api/v1/packs
+```
 
 ## Documentation
 
