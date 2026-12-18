@@ -235,16 +235,3 @@ dc logs game | findstr /C:"Kafka is reachable again"
 ```
 
 Once Kafka is back, the count drops to 0 and Scoring receives the backlog in order.
-
-## 7. Limits and lessons
-
-- **The outbox delays events by up to one poll** if `flushSoon()` is missed (one second here).
-  Log-tailing tools such as Debezium read the Postgres WAL instead and avoid the polling.
-- **Replay only works while Kafka keeps the messages.** Topic retention must be longer than the
-  period you want to rebuild, or you need compaction or snapshots.
-- **Recomputing the whole game** on every message is cheap for a quiz (50 players, a few dozen
-  questions). Larger aggregates need incremental updates, and then idempotency must be tracked by
-  event id instead.
-- **Checklist:** write state and event in one transaction; publish from the outbox in order; key
-  messages by aggregate id; commit offsets after processing; store facts under natural keys with
-  "first copy wins"; derive results with a pure function; keep a replay check to prove it.
